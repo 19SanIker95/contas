@@ -109,6 +109,27 @@ li{grid-template-columns:52px 1fr auto auto}
   </div>
   <p class="cmp" id="cmp"></p>
   <div class="grid">
+    <section class="wide">
+      <h2>Contas</h2>
+      <div id="accList"></div>
+      <p class="cmp" id="accTot"></p>
+      <details style="margin-top:10px">
+        <summary class="link">Adicionar conta ou transferir dinheiro</summary>
+        <form id="accF" style="margin-top:10px">
+          <div><label for="an">Nome da conta</label><input id="an" maxlength="30" placeholder="Ex.: Poupança" required></div>
+          <div><label for="as">Saldo inicial (€)</label><input id="as" type="number" step="0.01" value="0"></div>
+          <button class="add" type="submit">Adicionar conta</button>
+        </form>
+        <form id="trF" style="margin-top:14px">
+          <div><label for="tf">De</label><select id="tf"></select></div>
+          <div><label for="tt">Para</label><select id="tt"></select></div>
+          <div><label for="tv">Valor (€)</label><input id="tv" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+          <div><label for="td">Data</label><input id="td" type="date" required></div>
+          <button class="add" type="submit">Registar transferência</button>
+        </form>
+        <div id="trList" style="margin-top:8px"></div>
+      </details>
+    </section>
     <section>
       <h2>Novo registo</h2>
       <form id="f">
@@ -117,6 +138,7 @@ li{grid-template-columns:52px 1fr auto auto}
         <div class="full"><label for="desc">Descrição</label><input id="desc" type="text" maxlength="60" placeholder="Ex.: supermercado" required></div>
         <div><label for="cat">Categoria</label><select id="cat"></select></div>
         <div><label for="amt">Valor (€)</label><input id="amt" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+        <div class="full"><label for="acc">Conta</label><select id="acc"></select></div>
         <button class="add" type="submit" id="saveBtn">Guardar registo</button>
         <button class="sm full" type="button" id="cancelEdit" hidden>Cancelar edição</button>
       </form>
@@ -154,6 +176,7 @@ li{grid-template-columns:52px 1fr auto auto}
         <div class="full"><label for="rn">Descrição</label><input id="rn" maxlength="60" placeholder="Ex.: renda" required></div>
         <div><label for="rc">Categoria</label><select id="rc"></select></div>
         <div><label for="rv">Valor (€)</label><input id="rv" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+        <div class="full"><label for="rco">Conta</label><select id="rco"></select></div>
         <button class="add" type="submit">Criar recorrente</button>
       </form>
     </section>
@@ -230,7 +253,7 @@ let recovering=false;
 async function enter(){
   $("#auth").hidden=true;$("#app").hidden=false;
   $("#who").textContent=user.email+" · ";$("#pass").value="";
-  await loadCats();await gerar();await drawRec();render();
+  await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();render();
 }
 function onSession(session){
   const u=session?session.user:null;
@@ -324,7 +347,7 @@ $("#rt").onchange=fillRc;
 
 function drawList(){
   const q=fText.toLowerCase(),v=items.filter(t=>(!fCat||t.categoria===fCat)&&(!q||t.descricao.toLowerCase().includes(q)));
-  $("#list").innerHTML=v.length?v.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><span><button data-edit="${t.id}" aria-label="Editar registo">✎</button><button data-del="${t.id}" aria-label="Apagar registo">×</button></span></li>`).join(""):`<p class="empty">${items.length?"Nenhum registo corresponde ao filtro.":"Ainda não há registos. Adiciona o primeiro no formulário."}</p>`;
+  $("#list").innerHTML=v.length?v.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}${contas.length>1?", "+esc(cn(t.conta_id)):""}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><span><button data-edit="${t.id}" aria-label="Editar registo">✎</button><button data-del="${t.id}" aria-label="Apagar registo">×</button></span></li>`).join(""):`<p class="empty">${items.length?"Nenhum registo corresponde ao filtro.":"Ainda não há registos. Adiciona o primeiro no formulário."}</p>`;
 }
 $("#ftext").oninput=e=>{fText=e.target.value;drawList()};
 $("#fcat").onchange=e=>{fCat=e.target.value;drawList()};
@@ -332,12 +355,64 @@ $("#fcat").onchange=e=>{fCat=e.target.value;drawList()};
 function startEdit(id){
   const t=items.find(x=>x.id===id);if(!t)return;
   editId=id;$("#type").value=t.tipo;fillCats(t.categoria);
-  $("#date").value=t.data;$("#desc").value=t.descricao;$("#amt").value=t.valor;
+  $("#acc").value=t.conta_id;$("#date").value=t.data;$("#desc").value=t.descricao;$("#amt").value=t.valor;
   $("#saveBtn").textContent="Atualizar registo";$("#cancelEdit").hidden=false;
   $("#f").scrollIntoView({behavior:"smooth"});
 }
 function stopEdit(){editId=null;$("#saveBtn").textContent="Guardar registo";$("#cancelEdit").hidden=true}
 $("#cancelEdit").onclick=()=>{stopEdit();$("#desc").value="";$("#amt").value=""};
+
+/* ---------- Contas ---------- */
+let contas=[];
+const cn=id=>(contas.find(c=>c.id===id)||{}).nome||"";
+async function loadContas(){
+  let{data}=await sb.from("saldos_contas").select("*").order("nome");
+  if(!data||!data.length){
+    await sb.from("contas").insert({nome:"Conta principal"});
+    data=(await sb.from("saldos_contas").select("*").order("nome")).data||[];
+  }
+  contas=data.map(c=>({...c,saldo:Number(c.saldo)}));
+  const ids=["acc","rco","tf","tt"],keep=ids.map(i=>$("#"+i).value),o=contas.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+  ids.forEach((i,k)=>{$("#"+i).innerHTML=o;if(contas.some(c=>c.id===keep[k]))$("#"+i).value=keep[k]});
+  if(contas.length>1&&$("#tf").value===$("#tt").value)$("#tt").value=contas.find(c=>c.id!==$("#tf").value).id;
+  $("#accList").innerHTML=contas.map(c=>`<div class="row"><span>${esc(c.nome)}</span><b class="${c.saldo<0?"out":"in"}">${fmt(c.saldo)}</b><span><button class="sm" data-aren="${c.id}">Renomear</button> <button class="sm" data-adel="${c.id}">Apagar</button></span></div>`).join("");
+  $("#accTot").textContent="Total em todas as contas: "+fmt(contas.reduce((n,c)=>n+c.saldo,0));
+}
+$("#accList").addEventListener("click",async e=>{
+  const d=e.target.dataset,c=contas.find(x=>x.id===(d.aren||d.adel));if(!c)return;
+  if(d.aren){
+    const v=(prompt("Novo nome para «"+c.nome+"»:",c.nome)||"").trim();if(!v||v===c.nome)return;
+    const r=await sb.from("contas").update({nome:v}).eq("id",c.id);
+    if(r.error){alert(/duplicate/i.test(r.error.message)?"Já existe uma conta com esse nome.":r.error.message);return}
+  }else{
+    if(!confirm("Apagar a conta «"+c.nome+"»?"))return;
+    const r=await sb.from("contas").delete().eq("id",c.id);
+    if(r.error){alert("Esta conta tem registos ou transferências e não pode ser apagada.");return}
+  }
+  await loadContas();render();drawTr();
+});
+$("#accF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const{error}=await sb.from("contas").insert({nome:$("#an").value.trim(),saldo_inicial:parseFloat($("#as").value)||0});
+  if(error){alert(/duplicate/i.test(error.message)?"Já existe uma conta com esse nome.":error.message);return}
+  $("#an").value="";$("#as").value="0";await loadContas();
+});
+$("#trF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const o=$("#tf").value,d=$("#tt").value;
+  if(o===d){alert("Escolhe duas contas diferentes.");return}
+  const{error}=await sb.from("transferencias").insert({origem:o,destino:d,valor:parseFloat($("#tv").value),data:$("#td").value});
+  if(error){alert(error.message);return}
+  $("#tv").value="";await loadContas();drawTr();
+});
+async function drawTr(){
+  const{data}=await sb.from("transferencias").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(6);
+  $("#trList").innerHTML=(data||[]).length?'<p class="cmp">Transferências recentes</p>'+data.map(t=>`<div class="row"><span>${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}, ${esc(cn(t.origem))} → ${esc(cn(t.destino))}</span><span>${fmt(Number(t.valor))} <button class="sm" data-tdel="${t.id}">Apagar</button></span></div>`).join(""):"";
+}
+$("#trList").addEventListener("click",async e=>{
+  const id=e.target.dataset.tdel;if(!id||!confirm("Apagar esta transferência?"))return;
+  await sb.from("transferencias").delete().eq("id",id);await loadContas();drawTr();
+});
 
 /* ---------- Categorias e orçamentos ---------- */
 async function loadCats(){
@@ -399,7 +474,7 @@ async function gerar(){
       const d=iso(new Date(m.getFullYear(),m.getMonth(),Math.min(r.dia,dim)));
       if(d>hoje)break;
       last=iso(m);
-      if(d>=r.inicio)rows.push({recorrente_id:r.id,tipo:r.tipo,data:d,descricao:r.descricao,categoria:r.categoria,valor:r.valor});
+      if(d>=r.inicio)rows.push({recorrente_id:r.id,conta_id:r.conta_id||contas[0].id,tipo:r.tipo,data:d,descricao:r.descricao,categoria:r.categoria,valor:r.valor});
     }
     if(last)upd.push([r.id,last]);
   }
@@ -408,9 +483,9 @@ async function gerar(){
 }
 $("#recF").addEventListener("submit",async e=>{
   e.preventDefault();
-  const{error}=await sb.from("recorrentes").insert({tipo:$("#rt").value,dia:+$("#rd").value,descricao:$("#rn").value.trim(),categoria:$("#rc").value,valor:parseFloat($("#rv").value),inicio:iso(new Date())});
+  const{error}=await sb.from("recorrentes").insert({conta_id:$("#rco").value,tipo:$("#rt").value,dia:+$("#rd").value,descricao:$("#rn").value.trim(),categoria:$("#rc").value,valor:parseFloat($("#rv").value),inicio:iso(new Date())});
   if(error){say($("#appMsg"),error.message,"err");return}
-  $("#rn").value="";$("#rv").value="";await gerar();await drawRec();render();
+  $("#rn").value="";$("#rv").value="";await gerar();await loadContas();await drawRec();render();
 });
 $("#recList").addEventListener("click",async e=>{
   const id=e.target.dataset.rdel;if(!id||!confirm("Apagar este recorrente? Os registos já criados ficam."))return;
@@ -426,24 +501,24 @@ $("#list").addEventListener("click",async e=>{
   const id=e.target.dataset.del;if(!id)return;
   const{error}=await sb.from("transacoes").delete().eq("id",id);
   if(error)say($("#appMsg"),"Não foi possível apagar: "+error.message,"err");
-  render();
+  render();loadContas();
 });
 
 $("#f").addEventListener("submit",async e=>{
   e.preventDefault();
   const valor=parseFloat($("#amt").value);if(!(valor>0))return;
   $("#saveBtn").disabled=true;
-  const row={tipo:$("#type").value,data:$("#date").value,descricao:$("#desc").value.trim(),categoria:$("#cat").value,valor};
+  const row={conta_id:$("#acc").value,tipo:$("#type").value,data:$("#date").value,descricao:$("#desc").value.trim(),categoria:$("#cat").value,valor};
   const{error}=await(editId?sb.from("transacoes").update(row).eq("id",editId):sb.from("transacoes").insert(row));
   $("#saveBtn").disabled=false;
   if(error){say($("#appMsg"),"Não foi possível guardar: "+error.message,"err");return}
-  ref=row.data;stopEdit();$("#desc").value="";$("#amt").value="";render();$("#desc").focus();
+  ref=row.data;stopEdit();loadContas();$("#desc").value="";$("#amt").value="";render();$("#desc").focus();
 });
 
 // Atualiza quando voltas à app (ex.: registaste algo noutro dispositivo)
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)render()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user){render();loadContas()}});
 
-$("#date").value=iso(new Date());fillCats();
+$("#date").value=iso(new Date());$("#td").value=iso(new Date());fillCats();
 </script>
 </body>
 </html>
