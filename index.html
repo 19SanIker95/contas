@@ -63,6 +63,14 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
 .msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
 .msg.err{color:var(--out)}.msg.ok{color:var(--in)}
 .switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
 </style>
 </head>
 <body>
@@ -77,7 +85,7 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
       <div><label for="pass">Palavra-passe</label><input id="pass" type="password" minlength="6" autocomplete="current-password" required></div>
       <button class="add" type="submit" id="authBtn">Entrar</button>
     </form>
-    <p class="msg" id="authMsg" role="status"></p>
+    <p class="msg" id="authMsg" role="status"></p><p class="switch" id="forgotP"><button class="link" id="forgot" type="button">Esqueci a palavra-passe</button></p>
     <p class="switch"><span id="switchTxt">Ainda não tens conta?</span> <button class="link" id="switchBtn" type="button">Criar conta</button></p>
   </div>
 </div>
@@ -99,6 +107,7 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
     <div><span>Despesas</span><b class="out" id="sOut"></b></div>
     <div><span>Saldo</span><b id="sBal"></b></div>
   </div>
+  <p class="cmp" id="cmp"></p>
   <div class="grid">
     <section>
       <h2>Novo registo</h2>
@@ -109,11 +118,12 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
         <div><label for="cat">Categoria</label><select id="cat"></select></div>
         <div><label for="amt">Valor (€)</label><input id="amt" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
         <button class="add" type="submit" id="saveBtn">Guardar registo</button>
+        <button class="sm full" type="button" id="cancelEdit" hidden>Cancelar edição</button>
       </form>
       <p class="msg" id="appMsg" role="status"></p>
     </section>
     <section>
-      <h2>Despesas por categoria</h2>
+      <h2>Despesas por categoria e orçamento</h2>
       <div id="cats"></div>
     </section>
     <section class="wide" id="trendBox">
@@ -123,7 +133,29 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
     </section>
     <section class="wide">
       <h2>Registos do período</h2>
+      <div class="filters"><input id="ftext" type="search" placeholder="Pesquisar descrição" aria-label="Pesquisar descrição"><select id="fcat" aria-label="Filtrar por categoria"></select></div>
       <ul id="list"></ul>
+    </section>
+    <section>
+      <h2>Categorias e orçamentos</h2>
+      <div id="catMgr"></div>
+      <form id="catF" style="margin-top:10px">
+        <div><label for="cn">Nova categoria</label><input id="cn" maxlength="30" required></div>
+        <div><label for="ct">Tipo</label><select id="ct"><option value="out">Despesa</option><option value="in">Receita</option></select></div>
+        <button class="add" type="submit">Adicionar categoria</button>
+      </form>
+    </section>
+    <section>
+      <h2>Registos recorrentes</h2>
+      <div id="recList"></div>
+      <form id="recF" style="margin-top:10px">
+        <div><label for="rt">Tipo</label><select id="rt"><option value="out">Despesa</option><option value="in">Receita</option></select></div>
+        <div><label for="rd">Dia do mês</label><input id="rd" type="number" min="1" max="31" value="1" required></div>
+        <div class="full"><label for="rn">Descrição</label><input id="rn" maxlength="60" placeholder="Ex.: renda" required></div>
+        <div><label for="rc">Categoria</label><select id="rc"></select></div>
+        <div><label for="rv">Valor (€)</label><input id="rv" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+        <button class="add" type="submit">Criar recorrente</button>
+      </form>
     </section>
   </div>
 </div>
@@ -135,8 +167,8 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
 /* ===== CONFIGURAÇÃO: cola aqui os dados do teu projeto Supabase =====
    Supabase > Project Settings > API
    Usa a "anon" (public) key. NUNCA uses a "service_role" key. */
-const SUPABASE_URL = "https://ydqoacdswgmvytluidpx.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_BGKzXd2BYBwnwqkNIbhj_A_MQmAznSW";
+const SUPABASE_URL = "https://O-TEU-PROJETO.supabase.co";
+const SUPABASE_ANON_KEY = "A-TUA-ANON-KEY";
 /* =================================================================== */
 
 const $=s=>document.querySelector(s);
@@ -160,8 +192,17 @@ function setMode(m){
   $("#switchTxt").textContent=login?"Ainda não tens conta?":"Já tens conta?";
   $("#switchBtn").textContent=login?"Criar conta":"Entrar";
   $("#pass").autocomplete=login?"current-password":"new-password";
+  const rec=m==="recover";
+  $("#email").parentElement.hidden=rec;$("#email").required=!rec;$("#forgotP").hidden=m!=="login";$("#switchBtn").parentElement.hidden=rec;
+  if(rec){$("#authTitle").textContent="Nova palavra-passe";$("#authBtn").textContent="Guardar";$("#pass").autocomplete="new-password"}
   say($("#authMsg"),"");
 }
+$("#forgot").onclick=async()=>{
+  const email=$("#email").value.trim();
+  if(!email){say($("#authMsg"),"Escreve primeiro o teu email.","err");return}
+  const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0].split("?")[0]});
+  say($("#authMsg"),error?error.message:"Enviámos um email com o link para repor a palavra-passe.",error?"err":"ok");
+};
 $("#switchBtn").onclick=()=>setMode(mode==="login"?"signup":"login");
 
 $("#authForm").addEventListener("submit",async e=>{
@@ -169,7 +210,7 @@ $("#authForm").addEventListener("submit",async e=>{
   const email=$("#email").value.trim(),password=$("#pass").value;
   $("#authBtn").disabled=true;say($("#authMsg"),"A processar…");
   try{
-    if(mode==="login"){
+    if(mode==="recover"){const{error}=await sb.auth.updateUser({password});if(error)throw error;recovering=false;enter()}else if(mode==="login"){
       const{error}=await sb.auth.signInWithPassword({email,password});
       if(error)throw error;
     }else{
@@ -185,32 +226,39 @@ $("#authForm").addEventListener("submit",async e=>{
 
 $("#logout").onclick=()=>sb.auth.signOut();
 
+let recovering=false;
+async function enter(){
+  $("#auth").hidden=true;$("#app").hidden=false;
+  $("#who").textContent=user.email+" · ";$("#pass").value="";
+  await loadCats();await gerar();await drawRec();render();
+}
 function onSession(session){
   const u=session?session.user:null;
-  if((u&&user&&u.id===user.id)||(!u&&!user)){user=u;return}
+  if((u&&user&&u.id===user.id)||(!u&&!user))return;
   user=u;
-  $("#auth").hidden=!!u;$("#app").hidden=!u;
-  if(u){$("#who").textContent=u.email+" · ";$("#pass").value="";render()}
+  if(!u){$("#app").hidden=true;$("#auth").hidden=false;setMode("login");return}
+  if(recovering){$("#auth").hidden=false;$("#app").hidden=true;setMode("recover")}else enter();
 }
-sb.auth.onAuthStateChange((_ev,session)=>setTimeout(()=>onSession(session),0));
-sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session){$("#auth").hidden=false}});
+sb.auth.onAuthStateChange((ev,session)=>{if(ev==="PASSWORD_RECOVERY")recovering=true;setTimeout(()=>onSession(session),0)});
+sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$("#auth").hidden=false});
 
 /* ---------- Períodos ---------- */
-function range(){
-  const r=parse(ref),y=r.getFullYear(),m=r.getMonth(),d=r.getDate();
+function range(rf=ref){
+  const r=parse(rf),y=r.getFullYear(),m=r.getMonth(),d=r.getDate();
   if(period==="day")return[r,r];
   if(period==="week"){const o=(r.getDay()+6)%7;return[new Date(y,m,d-o),new Date(y,m,d-o+6)]}
   if(period==="month")return[new Date(y,m,1),new Date(y,m+1,0)];
   return[new Date(y,0,1),new Date(y,11,31)];
 }
-function shift(dir){
+function shift(dir){ref=moved(dir);render()}
+function moved(dir){
   const r=parse(ref),y=r.getFullYear(),m=r.getMonth(),d=r.getDate();
   let n;
   if(period==="day")n=new Date(y,m,d+dir);
   else if(period==="week")n=new Date(y,m,d+7*dir);
   else if(period==="month")n=new Date(y,m+dir,1);
   else n=new Date(y+dir,0,1);
-  ref=iso(n);render();
+  return iso(n);
 }
 function label(s,e){
   const L=(d,o)=>d.toLocaleDateString("pt-PT",o);
@@ -231,15 +279,23 @@ async function render(){
   if(my!==seq)return; // chegou uma resposta mais recente
   if(error){say($("#appMsg"),"Não foi possível carregar os registos: "+error.message,"err");return}
   say($("#appMsg"),"");
-  const items=(data||[]).map(t=>({...t,valor:Number(t.valor)}));
+  const[p0,p1]=range(moved(-1));
+  const pr=await sb.from("transacoes").select("tipo,valor").gte("data",iso(p0)).lte("data",iso(p1));
+  if(my!==seq)return;
+  items=(data||[]).map(t=>({...t,valor:Number(t.valor)}));
   const inc=items.filter(t=>t.tipo==="in").reduce((n,t)=>n+t.valor,0);
   const out=items.filter(t=>t.tipo==="out").reduce((n,t)=>n+t.valor,0);
   $("#sIn").textContent=fmt(inc);$("#sOut").textContent=fmt(out);
   const bal=inc-out;$("#sBal").textContent=fmt(bal);$("#sBal").className=bal<0?"out":"in";
+  const pOut=(pr.data||[]).filter(t=>t.tipo==="out").reduce((n,t)=>n+Number(t.valor),0);
+  $("#cmp").textContent=pOut>0?`Despesas ${out>=pOut?"+":"−"}${Math.round(Math.abs(out-pOut)/pOut*100)}% face ao período anterior (${fmt(pOut)}).`:"Sem despesas no período anterior para comparar.";
 
   const byCat={};items.filter(t=>t.tipo==="out").forEach(t=>byCat[t.categoria]=(byCat[t.categoria]||0)+t.valor);
-  const cs=Object.entries(byCat).sort((x,y)=>y[1]-x[1]);
-  $("#cats").innerHTML=cs.length?cs.map(([c,v])=>`<div class="cat"><div class="t"><span>${esc(c)}</span><span>${fmt(v)}</span></div><div class="r"><i style="width:${(v/out*100).toFixed(1)}%"></i></div></div>`).join(""):'<p class="empty">Sem despesas neste período.</p>';
+  const f=period==="month"?1:period==="year"?12:0,lim={};
+  cats.out.forEach(c=>{if(c.limite&&f)lim[c.nome]=Number(c.limite)*f});
+  const names=[...new Set([...Object.keys(byCat),...Object.keys(lim)])].sort((a,b)=>(byCat[b]||0)-(byCat[a]||0));
+  $("#cats").innerHTML=names.length?names.map(n=>{const v=byCat[n]||0,L=lim[n],r=L?v/L:v/out,k=!L?"":r>=1?"":r>=.8?"w":"g";
+    return `<div class="cat"><div class="t"><span>${esc(n)}</span><span>${fmt(v)}${L?" de "+fmt(L)+(r>=1?" (acima do limite)":r>=.8?" (perto do limite)":""):""}</span></div><div class="r"><i class="${k}" style="width:${Math.min(100,r*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Sem despesas neste período.</p>';
 
   const tb=$("#trendBox");
   if(period==="day"){tb.hidden=true}else{
@@ -255,16 +311,118 @@ async function render(){
     $("#lbls").innerHTML=keys.map(([,l])=>`<span>${l}</span>`).join("");
   }
 
-  $("#list").innerHTML=items.length?items.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><button data-del="${t.id}" aria-label="Apagar registo">×</button></li>`).join(""):'<p class="empty">Ainda não há registos. Adiciona o primeiro no formulário.</p>';
+  drawList();
 }
 
-function fillCats(){$("#cat").innerHTML=CATS[$("#type").value].map(c=>`<option>${c}</option>`).join("")}
+let cats={out:[],in:[]},items=[],editId=null,fText="",fCat="";
+function fillCats(sel){
+  const n=cats[$("#type").value].map(c=>c.nome);if(sel&&!n.includes(sel))n.push(sel);
+  $("#cat").innerHTML=n.map(c=>`<option${c===sel?" selected":""}>${esc(c)}</option>`).join("");
+}
+function fillRc(){$("#rc").innerHTML=cats[$("#rt").value].map(c=>`<option>${esc(c.nome)}</option>`).join("")}
+$("#rt").onchange=fillRc;
+
+function drawList(){
+  const q=fText.toLowerCase(),v=items.filter(t=>(!fCat||t.categoria===fCat)&&(!q||t.descricao.toLowerCase().includes(q)));
+  $("#list").innerHTML=v.length?v.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><span><button data-edit="${t.id}" aria-label="Editar registo">✎</button><button data-del="${t.id}" aria-label="Apagar registo">×</button></span></li>`).join(""):`<p class="empty">${items.length?"Nenhum registo corresponde ao filtro.":"Ainda não há registos. Adiciona o primeiro no formulário."}</p>`;
+}
+$("#ftext").oninput=e=>{fText=e.target.value;drawList()};
+$("#fcat").onchange=e=>{fCat=e.target.value;drawList()};
+
+function startEdit(id){
+  const t=items.find(x=>x.id===id);if(!t)return;
+  editId=id;$("#type").value=t.tipo;fillCats(t.categoria);
+  $("#date").value=t.data;$("#desc").value=t.descricao;$("#amt").value=t.valor;
+  $("#saveBtn").textContent="Atualizar registo";$("#cancelEdit").hidden=false;
+  $("#f").scrollIntoView({behavior:"smooth"});
+}
+function stopEdit(){editId=null;$("#saveBtn").textContent="Guardar registo";$("#cancelEdit").hidden=true}
+$("#cancelEdit").onclick=()=>{stopEdit();$("#desc").value="";$("#amt").value=""};
+
+/* ---------- Categorias e orçamentos ---------- */
+async function loadCats(){
+  let{data}=await sb.from("categorias").select("*").order("nome");
+  if(!data||!data.length){
+    const rows=[...CATS.out.map(nome=>({nome,tipo:"out"})),...CATS.in.map(nome=>({nome,tipo:"in"}))].map(r=>({...r,user_id:user.id}));
+    await sb.from("categorias").upsert(rows,{onConflict:"user_id,tipo,nome",ignoreDuplicates:true});
+    data=(await sb.from("categorias").select("*").order("nome")).data||[];
+  }
+  cats={out:data.filter(c=>c.tipo==="out"),in:data.filter(c=>c.tipo==="in")};
+  fillCats();drawCats();
+}
+function drawCats(){
+  const all=[...cats.out,...cats.in];
+  $("#catMgr").innerHTML=all.map(c=>`<div class="row"><span>${esc(c.nome)} <small>${c.tipo==="in"?"receita":"despesa"}${c.limite?", limite "+fmt(Number(c.limite))+"/mês":""}</small></span><span>${c.tipo==="out"?`<button class="sm" data-lim="${c.id}">Limite</button> `:""}<button class="sm" data-ren="${c.id}">Renomear</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join("");
+  if(!all.some(c=>c.nome===fCat))fCat="";
+  $("#fcat").innerHTML='<option value="">Todas as categorias</option>'+[...new Set(all.map(c=>c.nome))].map(n=>`<option>${esc(n)}</option>`).join("");
+  $("#fcat").value=fCat;fillRc();
+}
+$("#catMgr").addEventListener("click",async e=>{
+  const d=e.target.dataset,c=[...cats.out,...cats.in].find(x=>x.id===(d.lim||d.ren||d.cdel));if(!c)return;
+  if(d.lim){
+    const v=prompt("Limite mensal em € para «"+c.nome+"» (vazio remove o limite):",c.limite||"");if(v===null)return;
+    const n=parseFloat(String(v).replace(",","."));
+    await sb.from("categorias").update({limite:n>0?n:null}).eq("id",c.id);
+  }else if(d.ren){
+    const v=(prompt("Novo nome para «"+c.nome+"»:",c.nome)||"").trim();if(!v||v===c.nome)return;
+    const r=await sb.from("categorias").update({nome:v}).eq("id",c.id);
+    if(r.error){say($("#appMsg"),/duplicate/i.test(r.error.message)?"Essa categoria já existe.":r.error.message,"err");return}
+    await sb.from("transacoes").update({categoria:v}).eq("categoria",c.nome).eq("tipo",c.tipo);
+    await sb.from("recorrentes").update({categoria:v}).eq("categoria",c.nome).eq("tipo",c.tipo);
+  }else{
+    if(!confirm("Apagar a categoria «"+c.nome+"»? Os registos existentes mantêm o nome."))return;
+    await sb.from("categorias").delete().eq("id",c.id);
+  }
+  await loadCats();await drawRec();render();
+});
+$("#catF").addEventListener("submit",async e=>{
+  e.preventDefault();const nome=$("#cn").value.trim();if(!nome)return;
+  const{error}=await sb.from("categorias").insert({nome,tipo:$("#ct").value});
+  if(error){say($("#appMsg"),/duplicate/i.test(error.message)?"Essa categoria já existe.":error.message,"err");return}
+  $("#cn").value="";await loadCats();
+});
+
+/* ---------- Recorrentes ---------- */
+async function drawRec(){
+  const{data}=await sb.from("recorrentes").select("*").order("descricao");
+  $("#recList").innerHTML=(data||[]).length?data.map(r=>`<div class="row"><span>${esc(r.descricao)} <small>dia ${r.dia}, ${esc(r.categoria)}</small></span><span class="${r.tipo}">${r.tipo==="in"?"+":"−"}${fmt(Number(r.valor))} <button class="sm" data-rdel="${r.id}">Apagar</button></span></div>`).join(""):'<p class="empty">Ainda não há recorrentes. Cria uma abaixo.</p>';
+}
+async function gerar(){
+  const{data:rs}=await sb.from("recorrentes").select("*");
+  const hoje=iso(new Date()),rows=[],upd=[];
+  for(const r of rs||[]){
+    let m=parse(r.ultima||r.inicio);
+    m=new Date(m.getFullYear(),m.getMonth()+(r.ultima?1:0),1);
+    let last=null;
+    for(;;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+      const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+      const d=iso(new Date(m.getFullYear(),m.getMonth(),Math.min(r.dia,dim)));
+      if(d>hoje)break;
+      last=iso(m);
+      if(d>=r.inicio)rows.push({recorrente_id:r.id,tipo:r.tipo,data:d,descricao:r.descricao,categoria:r.categoria,valor:r.valor});
+    }
+    if(last)upd.push([r.id,last]);
+  }
+  if(rows.length)await sb.from("transacoes").upsert(rows,{onConflict:"recorrente_id,data",ignoreDuplicates:true});
+  for(const[id,u]of upd)await sb.from("recorrentes").update({ultima:u}).eq("id",id);
+}
+$("#recF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const{error}=await sb.from("recorrentes").insert({tipo:$("#rt").value,dia:+$("#rd").value,descricao:$("#rn").value.trim(),categoria:$("#rc").value,valor:parseFloat($("#rv").value),inicio:iso(new Date())});
+  if(error){say($("#appMsg"),error.message,"err");return}
+  $("#rn").value="";$("#rv").value="";await gerar();await drawRec();render();
+});
+$("#recList").addEventListener("click",async e=>{
+  const id=e.target.dataset.rdel;if(!id||!confirm("Apagar este recorrente? Os registos já criados ficam."))return;
+  await sb.from("recorrentes").delete().eq("id",id);drawRec();
+});
 $("#tabs").addEventListener("click",e=>{const p=e.target.dataset.p;if(p){period=p;render()}});
 $("#prev").onclick=()=>shift(-1);$("#next").onclick=()=>shift(1);
 $("#today").onclick=()=>{ref=iso(new Date());render()};
-$("#type").onchange=fillCats;
+$("#type").onchange=()=>fillCats();
 
 $("#list").addEventListener("click",async e=>{
+  if(e.target.dataset.edit){startEdit(e.target.dataset.edit);return}
   const id=e.target.dataset.del;if(!id)return;
   const{error}=await sb.from("transacoes").delete().eq("id",id);
   if(error)say($("#appMsg"),"Não foi possível apagar: "+error.message,"err");
@@ -276,10 +434,10 @@ $("#f").addEventListener("submit",async e=>{
   const valor=parseFloat($("#amt").value);if(!(valor>0))return;
   $("#saveBtn").disabled=true;
   const row={tipo:$("#type").value,data:$("#date").value,descricao:$("#desc").value.trim(),categoria:$("#cat").value,valor};
-  const{error}=await sb.from("transacoes").insert(row);
+  const{error}=await(editId?sb.from("transacoes").update(row).eq("id",editId):sb.from("transacoes").insert(row));
   $("#saveBtn").disabled=false;
   if(error){say($("#appMsg"),"Não foi possível guardar: "+error.message,"err");return}
-  ref=row.data;$("#desc").value="";$("#amt").value="";render();$("#desc").focus();
+  ref=row.data;stopEdit();$("#desc").value="";$("#amt").value="";render();$("#desc").focus();
 });
 
 // Atualiza quando voltas à app (ex.: registaste algo noutro dispositivo)
