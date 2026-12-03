@@ -158,6 +158,28 @@ li{grid-template-columns:52px 1fr auto auto}
       <div class="filters"><input id="ftext" type="search" placeholder="Pesquisar descrição" aria-label="Pesquisar descrição"><select id="fcat" aria-label="Filtrar por categoria"></select></div>
       <ul id="list"></ul>
     </section>
+    <section class="wide">
+      <h2>Investimentos em ETFs</h2>
+      <div id="etfList"></div>
+      <p class="cmp" id="etfTot"></p>
+      <details style="margin-top:10px">
+        <summary class="link">Adicionar ETF ou registar compra</summary>
+        <form id="etfF" style="margin-top:10px">
+          <div class="full"><label for="en">Nome ou ticker do ETF</label><input id="en" maxlength="40" placeholder="Ex.: VWCE" required></div>
+          <div><label for="ep">Preço atual por unidade (€)</label><input id="ep" type="number" step="0.0001" min="0" inputmode="decimal"></div>
+          <button class="add" type="submit">Adicionar ETF</button>
+        </form>
+        <form id="cF" style="margin-top:14px">
+          <div class="full"><label for="cetf">ETF</label><select id="cetf"></select></div>
+          <div><label for="cd">Data da compra</label><input id="cd" type="date" required></div>
+          <div><label for="cq">Quantidade</label><input id="cq" type="number" step="0.000001" min="0.000001" inputmode="decimal" required></div>
+          <div><label for="cp">Preço por unidade (€)</label><input id="cp" type="number" step="0.0001" min="0.0001" inputmode="decimal" required></div>
+          <div><label for="cc">Comissão (€)</label><input id="cc" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+          <button class="add" type="submit">Registar compra</button>
+        </form>
+        <div id="cList" style="margin-top:8px"></div>
+      </details>
+    </section>
     <section>
       <h2>Categorias e orçamentos</h2>
       <div id="catMgr"></div>
@@ -253,7 +275,7 @@ let recovering=false;
 async function enter(){
   $("#auth").hidden=true;$("#app").hidden=false;
   $("#who").textContent=user.email+" · ";$("#pass").value="";
-  await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();render();
+  await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();loadEtfs();render();
 }
 function onSession(session){
   const u=session?session.user:null;
@@ -414,6 +436,53 @@ $("#trList").addEventListener("click",async e=>{
   await sb.from("transferencias").delete().eq("id",id);await loadContas();drawTr();
 });
 
+/* ---------- ETFs ---------- */
+let etfs=[],compras=[];
+const fq=q=>new Intl.NumberFormat("pt-PT",{maximumFractionDigits:6}).format(q);
+async function loadEtfs(){
+  const[a,b]=await Promise.all([sb.from("etfs").select("*").order("nome"),sb.from("etf_compras").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false})]);
+  etfs=a.data||[];compras=b.data||[];
+  $("#cetf").innerHTML=etfs.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join("");
+  let inv=0,cp=0,val=0,sem=false;
+  $("#etfList").innerHTML=etfs.length?etfs.map(e=>{
+    const ls=compras.filter(c=>c.etf_id===e.id),q=ls.reduce((n,c)=>n+Number(c.quantidade),0),cu=ls.reduce((n,c)=>n+Number(c.quantidade)*Number(c.preco)+Number(c.comissao),0);
+    const p=e.preco_atual==null?null:Number(e.preco_atual),v=p==null?null:q*p,pl=v==null?null:v-cu;
+    inv+=cu;if(v==null)sem=true;else{val+=v;cp+=cu}
+    const res=v==null?"<small>sem preço atual</small>":`${fmt(v)} <span class="${pl>=0?"in":"out"}">${pl>=0?"+":"−"}${fmt(Math.abs(pl))} (${cu?(pl/cu*100).toFixed(1).replace(".",","):"0"} %)</span>`;
+    return `<div class="row"><span>${esc(e.nome)} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}</small></span><span>${res}</span><span><button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
+  const gl=val-cp;
+  $("#etfTot").textContent=etfs.length?`Investido: ${fmt(inv)}. Valor atual: ${fmt(val)}${sem?" (sem os ETFs sem preço)":""}. Ganho/perda: ${gl>=0?"+":"−"}${fmt(Math.abs(gl))}.`:"";
+  $("#cList").innerHTML=compras.length?'<p class="cmp">Compras recentes</p>'+compras.slice(0,8).map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}</span><span><button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
+}
+$("#etfList").addEventListener("click",async e=>{
+  const d=e.target.dataset,x=etfs.find(y=>y.id===(d.epr||d.edel));if(!x)return;
+  if(d.epr){
+    const v=prompt("Preço atual por unidade de «"+x.nome+"» (€):",x.preco_atual==null?"":x.preco_atual);if(v===null)return;
+    const n=parseFloat(String(v).replace(",","."));
+    await sb.from("etfs").update({preco_atual:n>=0?n:null}).eq("id",x.id);
+  }else{
+    if(!confirm("Apagar «"+x.nome+"» e todas as suas compras?"))return;
+    await sb.from("etfs").delete().eq("id",x.id);
+  }
+  loadEtfs();
+});
+$("#etfF").addEventListener("submit",async e=>{
+  e.preventDefault();const p=parseFloat(String($("#ep").value).replace(",","."));
+  const{error}=await sb.from("etfs").insert({nome:$("#en").value.trim(),preco_atual:p>=0?p:null});
+  if(error){alert(/duplicate/i.test(error.message)?"Esse ETF já existe.":error.message);return}
+  $("#en").value="";$("#ep").value="";loadEtfs();
+});
+$("#cF").addEventListener("submit",async e=>{
+  e.preventDefault();if(!$("#cetf").value){alert("Adiciona primeiro um ETF.");return}
+  const{error}=await sb.from("etf_compras").insert({etf_id:$("#cetf").value,data:$("#cd").value,quantidade:parseFloat($("#cq").value),preco:parseFloat($("#cp").value),comissao:parseFloat($("#cc").value)||0});
+  if(error){alert(error.message);return}
+  $("#cq").value="";$("#cp").value="";$("#cc").value="0";loadEtfs();
+});
+$("#cList").addEventListener("click",async e=>{
+  const id=e.target.dataset.cdel;if(!id||!confirm("Apagar esta compra?"))return;
+  await sb.from("etf_compras").delete().eq("id",id);loadEtfs();
+});
+
 /* ---------- Categorias e orçamentos ---------- */
 async function loadCats(){
   let{data}=await sb.from("categorias").select("*").order("nome");
@@ -518,7 +587,7 @@ $("#f").addEventListener("submit",async e=>{
 // Atualiza quando voltas à app (ex.: registaste algo noutro dispositivo)
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user){render();loadContas()}});
 
-$("#date").value=iso(new Date());$("#td").value=iso(new Date());fillCats();
+$("#date").value=iso(new Date());$("#td").value=iso(new Date());$("#cd").value=iso(new Date());fillCats();
 </script>
 </body>
 </html>
