@@ -71,6 +71,7 @@ li{grid-template-columns:52px 1fr auto auto}
 .row small{color:var(--mute)}
 .sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
 .cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
 </style>
 </head>
 <body>
@@ -162,7 +163,7 @@ li{grid-template-columns:52px 1fr auto auto}
       <h2>Investimentos em ETFs</h2>
       <div id="etfList"></div>
       <p class="cmp" id="etfTot"></p>
-      <details style="margin-top:10px">
+      <details open style="margin-top:10px">
         <summary class="link">Adicionar ETF ou registar compra</summary>
         <form id="etfF" style="margin-top:10px">
           <div class="full"><label for="en">Nome ou ticker do ETF</label><input id="en" maxlength="40" placeholder="Ex.: VWCE" required></div>
