@@ -90,8 +90,27 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <section>
-    <h2>Em desenvolvimento</h2>
-    <p class="empty">Esta aplicação ainda vai ser desenvolvida.</p>
+    <h2>Alertas de preço</h2>
+    <div id="alerts"></div>
+  </section>
+  <section style="margin-top:16px">
+    <h2>Carregar faturas</h2>
+    <div class="filters" style="grid-template-columns:1fr">
+      <div><label for="pdfs">Faturas em PDF (água, luz, gás, telecomunicações, supermercado…)</label><input id="pdfs" type="file" accept="application/pdf" multiple></div>
+      <div><label for="conta">Conta onde lançar as despesas</label><select id="conta"></select></div>
+    </div>
+    <button class="add" id="send" type="button" style="width:100%;margin-top:10px">Carregar e extrair</button>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+  <section style="margin-top:16px">
+    <h2>Gastos por categoria</h2>
+    <div class="filters" style="grid-template-columns:1fr"><select id="mes" aria-label="Mês"></select></div>
+    <div id="cats"></div>
+  </section>
+  <section style="margin-top:16px">
+    <h2>Faturas</h2>
+    <button class="sm" id="lancarTodas" type="button" hidden>Lançar todas as pendentes nas contas</button>
+    <div id="list"></div>
   </section>
 </div>
 </main>
@@ -100,12 +119,143 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 <script>
 const $=s=>document.querySelector(s);
 const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key);
+const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const fp=n=>Number(n).toLocaleString("pt-PT",{maximumFractionDigits:5});
+const pc=x=>(x>=0?"+":"−")+(Math.abs(x)*100).toFixed(1).replace(".",",")+" %";
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const D=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"});
+const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const num=v=>{const n=typeof v==="number"?v:parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
+const dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:null;
+const say=(t,c)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(c?" "+c:"")};
+const MAPA={luz:"Casa",agua:"Casa",gas:"Casa",telecomunicacoes:"Subscrições",supermercado:"Alimentação",outro:"Outros"};
+const NOMES={luz:"Luz",agua:"Água",gas:"Gás",telecomunicacoes:"Telecomunicações",supermercado:"Supermercado",outro:"Outro"};
+let user=null,fat=[],catsNomes=[];
+
+/* ---------- Sessão ---------- */
 $("#logout").onclick=()=>sb.auth.signOut();
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
 sb.auth.getSession().then(({data})=>{
   if(!data.session){location.href="index.html";return}
-  $("#who").textContent=data.session.user.email+" · ";$("#app").hidden=false;
+  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;init();
 });
+async function init(){
+  const[c,k]=await Promise.all([sb.from("contas").select("id,nome").order("nome"),sb.from("categorias").select("nome").eq("tipo","out").order("nome")]);
+  catsNomes=(k.data||[]).map(x=>x.nome);
+  $("#conta").innerHTML=(c.data||[]).map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("");
+  $("#mes").onchange=draw;
+  load();
+}
+
+/* ---------- Dados e alertas ---------- */
+async function load(){
+  const{data,error}=await sb.from("faturas").select("*").order("data_fatura",{ascending:false}).order("criado_em",{ascending:false});
+  if(error){say("Não foi possível carregar as faturas: "+error.message,"err");return}
+  fat=(data||[]).map(f=>({...f,total:num(f.total),preco_unitario:num(f.preco_unitario)}));
+  analisar();draw();
+}
+function analisar(){
+  const g={};
+  [...fat].sort((a,b)=>(a.data_fatura||"").localeCompare(b.data_fatura||"")).forEach(f=>{
+    const k=(f.fornecedor||"").toLowerCase()+"|"+f.tipo,p=g[k];f.v=null;f.alerta=null;
+    if(p){
+      const pu=f.preco_unitario&&p.preco_unitario&&f.unidade===p.unidade?f.preco_unitario/p.preco_unitario-1:null;
+      const pt=f.total&&p.total?f.total/p.total-1:null;
+      f.v=pt;
+      if(pu!==null&&pu>=0.03)f.alerta=`O preço por ${f.unidade} subiu ${pc(pu)} (de ${fp(p.preco_unitario)} para ${fp(f.preco_unitario)}).`;
+      else if(pu===null&&f.tipo==="telecomunicacoes"&&pt!==null&&pt>=0.03)f.alerta=`O total subiu ${pc(pt)} (de ${fmt(p.total)} para ${fmt(f.total)}).`;
+    }
+    g[k]=f;
+  });
+}
+function draw(){
+  const al=fat.filter(f=>f.alerta).slice(0,10);
+  $("#alerts").innerHTML=al.length?al.map(f=>`<div class="row"><span><b class="out">${esc(f.fornecedor)}</b> <small>${D(f.data_fatura)}</small><span style="display:block">${esc(f.alerta)}</span></span></div>`).join(""):'<p class="empty">Sem subidas de preço detetadas. Os alertas aparecem quando há pelo menos duas faturas do mesmo fornecedor.</p>';
+
+  const ms=[...new Set(fat.map(f=>(f.data_fatura||"").slice(0,7)).filter(Boolean))].sort().reverse(),cur=$("#mes").value;
+  $("#mes").innerHTML='<option value="">Todos os meses</option>'+ms.map(m=>`<option value="${m}">${new Date(m+"-01T00:00:00").toLocaleDateString("pt-PT",{month:"long",year:"numeric"})}</option>`).join("");
+  $("#mes").value=ms.includes(cur)?cur:"";
+  const sel=fat.filter(f=>f.total&&(!$("#mes").value||(f.data_fatura||"").startsWith($("#mes").value))),by={};
+  sel.forEach(f=>{const c=f.categoria||MAPA[f.tipo]||"Outros";by[c]=(by[c]||0)+f.total});
+  const tot=Object.values(by).reduce((a,b)=>a+b,0),cs=Object.entries(by).sort((a,b)=>b[1]-a[1]);
+  $("#cats").innerHTML=cs.length?cs.map(([c,v])=>`<div class="cat"><div class="t"><span>${esc(c)}</span><span>${fmt(v)}</span></div><div class="r"><i style="width:${(v/tot*100).toFixed(1)}%"></i></div></div>`).join("")+`<p class="cmp">Total: ${fmt(tot)}</p>`:'<p class="empty">Sem faturas neste período.</p>';
+
+  $("#lancarTodas").hidden=!fat.some(f=>!f.transacao_id&&f.total>0);
+  $("#list").innerHTML=fat.length?fat.map(f=>`<div class="row" style="align-items:flex-start"><span><b>${esc(f.fornecedor||"Sem fornecedor")}</b> <b class="tag">${esc(NOMES[f.tipo]||"Outro")}</b><small style="display:block">${D(f.data_fatura)}${f.numero_fatura?", n.º "+esc(f.numero_fatura):""}, ${esc(f.categoria||"")}${f.consumo?", "+fp(f.consumo)+" "+esc(f.unidade||""):""}${f.preco_unitario?", "+fp(f.preco_unitario)+" €/"+esc(f.unidade||"un."):""}</small>${f.confianca==="baixa"?'<span class="out" style="display:block;font-size:.8rem">Confiança baixa: confirma os valores.</span>':""}${f.v!=null?`<small style="display:block">${pc(f.v)} face à fatura anterior</small>`:""}</span><span style="text-align:right"><b>${f.total!=null?fmt(f.total):"—"}</b><br><button class="sm" data-pdf="${f.id}">PDF</button> ${f.transacao_id?'<small>Nas contas ✓</small>':`<button class="sm" data-lan="${f.id}">Lançar nas contas</button>`} <button class="sm" data-edt="${f.id}">Editar</button> <button class="sm" data-del="${f.id}">Apagar</button></span></div>`).join(""):'<p class="empty">Ainda não carregaste faturas.</p>';
+}
+
+/* ---------- Carregar e extrair com o Claude ---------- */
+async function processar(file){
+  if(file.type!=="application/pdf")throw new Error("não é um PDF.");
+  if(file.size>4*1024*1024)throw new Error("o PDF tem mais de 4 MB.");
+  const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(new Error("falha a ler o ficheiro."));r.readAsDataURL(file)});
+  const{data,error}=await sb.functions.invoke("extrair-fatura",{body:{pdf_base64:b64}});
+  if(error){let m=error.message;try{m=(await error.context.json()).erro||m}catch(_){}throw new Error(m)}
+  const x=(data&&data.dados)||{},total=num(x.total);
+  if(!(total>0))throw new Error("não consegui ler o total a pagar.");
+  const tipo=MAPA[x.tipo]?x.tipo:"outro",forn=String(x.fornecedor||"").trim().slice(0,60)||null,nf=x.numero_fatura?String(x.numero_fatura).slice(0,40):null;
+  if(nf&&fat.some(f=>f.numero_fatura===nf&&(f.fornecedor||"")===(forn||""))&&!confirm(`A fatura ${nf} de ${forn||"?"} já existe. Carregar na mesma?`))throw new Error("fatura repetida, ignorada.");
+  const path=`${user.id}/${crypto.randomUUID()}.pdf`;
+  const up=await sb.storage.from("faturas").upload(path,file,{contentType:"application/pdf"});
+  if(up.error)throw new Error(up.error.message);
+  const row={ficheiro:path,nome_original:file.name.slice(0,120),fornecedor:forn,tipo,categoria:MAPA[tipo],data_fatura:dt(x.data_fatura)||hoje(),periodo_inicio:dt(x.periodo_inicio),periodo_fim:dt(x.periodo_fim),total,iva:num(x.iva),consumo:num(x.consumo),unidade:x.unidade?String(x.unidade).slice(0,10):null,preco_unitario:num(x.preco_unitario),numero_fatura:nf,confianca:["alta","media","baixa"].includes(x.confianca)?x.confianca:"media"};
+  if(!dt(x.data_fatura))row.confianca="baixa";
+  const ins=await sb.from("faturas").insert(row);
+  if(ins.error){await sb.storage.from("faturas").remove([path]);throw new Error(ins.error.message)}
+}
+$("#send").onclick=async()=>{
+  const files=[...$("#pdfs").files];if(!files.length){say("Escolhe pelo menos um PDF.","err");return}
+  $("#send").disabled=true;let ok=0;const erros=[];
+  for(const[i,file]of files.entries()){
+    say(`A processar ${i+1} de ${files.length}: ${file.name}…`);
+    try{await processar(file);ok++;await load()}catch(e){erros.push(file.name+": "+e.message)}
+  }
+  $("#pdfs").value="";$("#send").disabled=false;
+  say(`${ok} de ${files.length} processadas.`+(erros.length?" "+erros.join(" | "):" Confirma os valores antes de lançar nas contas."),erros.length?"err":"ok");
+};
+
+/* ---------- Sincronizar com «As minhas contas» ---------- */
+async function lancar(f){
+  const conta=$("#conta").value;
+  if(!conta){alert("Cria primeiro uma conta em «As minhas contas».");return false}
+  if(f.transacao_id||!(f.total>0))return true;
+  const{data,error}=await sb.from("transacoes").insert({conta_id:conta,tipo:"out",data:f.data_fatura,descricao:(f.fornecedor||"Fatura")+" (fatura)",categoria:f.categoria||MAPA[f.tipo]||"Outros",valor:f.total}).select("id").single();
+  if(error){alert(error.message);return false}
+  await sb.from("faturas").update({transacao_id:data.id}).eq("id",f.id);
+  return true;
+}
+async function editar(f){
+  const forn=prompt("Fornecedor:",f.fornecedor||"");if(forn===null)return;
+  const d=prompt("Data da fatura (AAAA-MM-DD):",f.data_fatura||"");if(d===null)return;
+  const t=prompt("Total em €:",f.total??"");if(t===null)return;
+  const c=prompt("Categoria ("+catsNomes.join(", ")+"):",f.categoria||"");if(c===null)return;
+  const total=num(t);
+  if(!dt(d)||!(total>0)){alert("Data ou total inválidos.");return}
+  const u={fornecedor:forn.trim()||null,data_fatura:d,total,categoria:c.trim()||null};
+  const{error}=await sb.from("faturas").update(u).eq("id",f.id);
+  if(error){alert(error.message);return}
+  if(f.transacao_id)await sb.from("transacoes").update({data:d,valor:total,categoria:u.categoria||"Outros",descricao:(u.fornecedor||"Fatura")+" (fatura)"}).eq("id",f.transacao_id);
+}
+$("#list").addEventListener("click",async e=>{
+  const d=e.target.dataset,f=fat.find(x=>x.id===(d.pdf||d.lan||d.edt||d.del));if(!f)return;
+  if(d.pdf){
+    const w=window.open("","_blank");
+    const{data}=await sb.storage.from("faturas").createSignedUrl(f.ficheiro,120);
+    if(data&&w)w.location=data.signedUrl;else if(w)w.close();
+    return;
+  }
+  if(d.lan)await lancar(f);
+  else if(d.edt)await editar(f);
+  else{
+    if(!confirm("Apagar esta fatura e o PDF? O lançamento nas contas, se existir, mantém-se."))return;
+    await sb.storage.from("faturas").remove([f.ficheiro]);await sb.from("faturas").delete().eq("id",f.id);
+  }
+  load();
+});
+$("#lancarTodas").onclick=async()=>{
+  for(const f of fat.filter(x=>!x.transacao_id&&x.total>0)){if(!await lancar(f))break}
+  load();
+};
 </script>
 </body>
 </html>
