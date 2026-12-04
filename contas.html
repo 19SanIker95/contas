@@ -149,6 +149,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     </section>
     <section class="wide">
       <h2>Investimentos em ETFs</h2>
+      <div style="margin-bottom:8px"><button class="sm" id="cotar" type="button">Atualizar preços de mercado</button> <span class="cmp" id="cotMsg"></span></div>
       <div id="etfList"></div>
       <p class="cmp" id="etfTot"></p>
       <div class="filters" style="grid-template-columns:1fr;margin-top:14px"><select id="cfil" aria-label="Filtrar compras por ETF"></select></div>
@@ -157,6 +158,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
         <summary class="link">Adicionar ETF ou registar compra</summary>
         <form id="etfF" style="margin-top:10px">
           <div class="full"><label for="en">Nome ou ticker do ETF</label><input id="en" maxlength="40" placeholder="Ex.: VWCE" required></div>
+          <div><label for="es">Símbolo na bolsa (ex.: VWRL.AS)</label><input id="es" maxlength="20" placeholder="Para preços automáticos"></div>
           <div><label for="ep">Preço atual por unidade (€)</label><input id="ep" type="number" step="0.0001" min="0" inputmode="decimal"></div>
           <div><label for="eg">Tipo</label><select id="eg"><option value="">Não indicado</option><option value="acc">Acc (acumulação)</option><option value="dist">Dist (distribuição)</option></select></div>
           <button class="add" type="submit" id="etfBtn">Adicionar ETF</button>
@@ -222,7 +224,7 @@ let period="month",ref=iso(new Date()),user=null,mode="login",seq=0;
 $("#logout").onclick=()=>sb.auth.signOut();
 async function enter(){
   $("#app").hidden=false;$("#who").textContent=user.email+" · ";
-  await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();loadEtfs();render();
+  await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();loadEtfs().then(()=>cotar(true));render();
 }
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
 sb.auth.getSession().then(({data})=>{if(!data.session){location.href="index.html";return}user=data.session.user;enter()});
@@ -389,7 +391,7 @@ async function loadEtfs(){
     const p=e.preco_atual==null?null:Number(e.preco_atual),v=p==null?null:q*p,pl=v==null?null:v-cu;
     inv+=cu;if(v==null)sem=true;else{val+=v;cp+=cu}
     const res=v==null?"<small>sem preço atual</small>":`${fmt(v)} <span class="${pl>=0?"in":"out"}">${pl>=0?"+":"−"}${fmt(Math.abs(pl))} (${cu?(pl/cu*100).toFixed(1).replace(".",","):"0"} %)</span>`;
-    return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
+    return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}${e.simbolo?", "+esc(e.simbolo)+(e.preco_em?", preço de "+new Date(e.preco_em).toLocaleString("pt-PT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""):""}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
   const gl=val-cp;
   $("#etfTot").textContent=etfs.length?`Investido: ${fmt(inv)}. Valor atual: ${fmt(val)}${sem?" (sem os ETFs sem preço)":""}. Ganho/perda: ${gl>=0?"+":"−"}${fmt(Math.abs(gl))}.`:"";
   if(cFiltro&&cFiltro!=="all"&&!etfs.some(x=>x.id===cFiltro))cFiltro=null;
@@ -419,7 +421,7 @@ $("#etfList").addEventListener("click",async e=>{
 });
 $("#etfF").addEventListener("submit",async e=>{
   e.preventDefault();const p=parseFloat(String($("#ep").value).replace(",","."));
-  const row={nome:$("#en").value.trim(),preco_atual:p>=0?p:null,politica:$("#eg").value||null};
+  const row={nome:$("#en").value.trim(),preco_atual:p>=0?p:null,politica:$("#eg").value||null,simbolo:$("#es").value.trim().toUpperCase()||null};
   const{error}=await(etfEd?sb.from("etfs").update(row).eq("id",etfEd):sb.from("etfs").insert(row));
   if(error){alert(/duplicate/i.test(error.message)?"Esse ETF já existe.":error.message);return}
   stopEtfEd();loadEtfs();
@@ -437,13 +439,33 @@ $("#cList").addEventListener("click",async e=>{
   await sb.from("etf_compras").delete().eq("id",id);loadEtfs();
 });
 
+async function cotar(auto){
+  const l=etfs.filter(e=>e.simbolo),msg=$("#cotMsg");
+  if(!l.length){if(!auto)msg.textContent="Indica o símbolo de cada ETF (botão Editar) para obter preços automáticos.";return}
+  if(auto&&l.every(e=>e.preco_em&&Date.now()-new Date(e.preco_em)<15*60*1000))return;
+  $("#cotar").disabled=true;msg.textContent="A consultar o mercado…";
+  const{data,error}=await sb.functions.invoke("cotacoes",{body:{simbolos:l.map(e=>e.simbolo)}});
+  $("#cotar").disabled=false;
+  if(error||!data||!data.cotacoes){msg.textContent="Não foi possível obter cotações agora.";return}
+  const falhas=[];let n=0;
+  for(const e of l){
+    const q=data.cotacoes[e.simbolo];
+    if(!q||!(q.preco>0)){falhas.push(e.simbolo+": sem cotação");continue}
+    if(q.moeda!=="EUR"){falhas.push(`${e.simbolo}: cotado em ${q.moeda}, escolhe uma bolsa em EUR`);continue}
+    const r=await sb.from("etfs").update({preco_atual:q.preco,preco_em:new Date().toISOString()}).eq("id",e.id);
+    if(r.error)falhas.push(e.simbolo+": "+r.error.message);else n++;
+  }
+  await loadEtfs();
+  msg.textContent=`${n} preço(s) atualizado(s).`+(falhas.length?" "+falhas.join("; "):"");
+}
+$("#cotar").onclick=()=>cotar(false);
 function startEtfEd(x){
   etfEd=x.id;$("#etfF").closest("details").open=true;
-  $("#en").value=x.nome;$("#ep").value=x.preco_atual==null?"":Number(x.preco_atual);$("#eg").value=x.politica||"";
+  $("#en").value=x.nome;$("#ep").value=x.preco_atual==null?"":Number(x.preco_atual);$("#eg").value=x.politica||"";$("#es").value=x.simbolo||"";
   $("#etfBtn").textContent="Atualizar ETF";$("#etfCancel").hidden=false;
   $("#etfF").scrollIntoView({behavior:"smooth",block:"center"});
 }
-function stopEtfEd(){etfEd=null;$("#en").value="";$("#ep").value="";$("#eg").value="";$("#etfBtn").textContent="Adicionar ETF";$("#etfCancel").hidden=true}
+function stopEtfEd(){etfEd=null;$("#en").value="";$("#ep").value="";$("#eg").value="";$("#es").value="";$("#etfBtn").textContent="Adicionar ETF";$("#etfCancel").hidden=true}
 $("#etfCancel").onclick=stopEtfEd;
 function startCompraEd(id){
   const c=compras.find(x=>x.id===id);if(!c)return;
