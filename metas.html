@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Metas de poupança</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efeb;--card:#f8faf8;--ink:#17262f;--mute:#5d6e75;--line:#cdd8d2;--in:#0e7a6b;--out:#b23a48;--acc:#17262f;--accink:#f8faf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a20;--card:#17262f;--ink:#e6eeea;--mute:#8fa3aa;--line:#2a3d47;--in:#3cc2ad;--out:#ee7b88;--acc:#e6eeea;--accink:#0f1a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:1.1rem;font-weight:700;margin:0}
+.link{border:0;background:transparent;color:var(--mute);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;padding:6px}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:9px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.nav strong{font-size:1.05rem}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.1rem;cursor:pointer}
+.nav .hoje{width:auto;border-radius:20px;padding:0 14px;font:inherit;font-size:.9rem}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sum div{background:var(--card);padding:14px 12px}
+.sum span{display:block;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:clamp(1.05rem,4.2vw,1.55rem);font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.in{color:var(--in)}.out{color:var(--out)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+section,.authbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:.95rem;margin:0 0 12px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form .full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:40px}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;border-radius:10px;padding:11px;cursor:pointer}
+.add:disabled{opacity:.6;cursor:wait}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:2px}
+.bk{flex:1 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}
+.pair{display:flex;align-items:flex-end;gap:1px;height:100%;width:100%}
+.pair i{flex:1;display:block;border-radius:3px 3px 0 0;min-height:0}
+.pair .a{background:var(--in)}.pair .b{background:var(--out)}
+.lbl{display:flex;gap:3px;font-size:.68rem;color:var(--mute);margin-top:4px;overflow:hidden}
+.lbl span{flex:1 0 12px;text-align:center;min-width:12px}
+.cat{margin-bottom:10px}
+.cat .t{display:flex;justify-content:space-between;font-size:.9rem}
+.cat .r{height:7px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}
+.cat .r i{display:block;height:100%;background:var(--out);border-radius:4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:52px 1fr auto 32px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li small{color:var(--mute);display:block;font-size:.78rem}
+li .d{color:var(--mute);font-size:.85rem}
+li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
+.empty{color:var(--mute);margin:0}
+.wide{grid-column:1/-1}
+.authbox{max-width:380px;margin:12vh auto 0}
+.authbox form{grid-template-columns:1fr}
+.msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
+.msg.err{color:var(--out)}.msg.ok{color:var(--in)}
+.switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--mute);vertical-align:middle;margin-left:4px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card b{display:block;font-size:1.1rem;margin-bottom:4px}
+.card span{color:var(--mute);font-size:.9rem}
+.card:hover,.card:focus-visible{border-color:var(--in)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
+.fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-weight:500;font-size:.72rem;color:var(--mute);text-align:center}
+.cal button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:inherit;font-size:.85rem;cursor:pointer;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.cal button.sel{outline:2px solid var(--in)}
+.dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--out)}
+.dot.ok{background:var(--in)}.dot.vz{visibility:hidden}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--in);border-radius:5px}
+.meta{padding:12px 0;border-top:1px solid var(--line)}.meta:first-child{border-top:0}
+.meta .hd{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.mv{margin-top:8px;font-size:.85rem}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17262f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contas">
+</head>
+<body>
+<main>
+<div id="app" hidden>
+  <div class="top">
+    <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
+    <h1>Metas de poupança</h1>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+  </div>
+  <div class="sum">
+    <div><span>Total guardado</span><b class="in" id="sTot">…</b></div>
+    <div><span>Objetivos somados</span><b id="sObj">…</b></div>
+    <div><span>Metas concluídas</span><b id="sOk">…</b></div>
+  </div>
+  <section style="margin-top:16px">
+    <h2 id="fTitle">Nova meta</h2>
+    <form id="f">
+      <div class="full"><label for="nome">Nome</label><input id="nome" maxlength="80" placeholder="Ex.: férias, fundo de emergência" required></div>
+      <div><label for="obj">Objetivo (€)</label><input id="obj" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
+      <div><label for="prazo">Prazo (opcional)</label><input id="prazo" type="date"></div>
+      <button class="add" type="submit" id="save">Criar meta</button>
+      <button class="sm full" type="button" id="cancel" hidden>Cancelar edição</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="cmp">O valor guardado é o que registares em cada meta. Não mexe nos saldos das tuas contas.</p>
+  </section>
+  <section style="margin-top:16px"><h2>As minhas metas</h2><div id="list"></div></section>
+</div>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AUTH_STORE=(()=>{
+  // Sessão no armazenamento permanente (lembrar) ou só até fechar o separador (não lembrar).
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
+const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
+const D=s=>parse(s).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"});
+const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+let ms=[],mv=[],editId=null,abertos=new Set();
+$("#logout").onclick=async()=>{
+  // Termina a sessão mesmo que o pedido ao servidor falhe (rede, bloqueio, sessão expirada).
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
+sb.auth.getSession().then(({data})=>{
+  if(!data.session){location.href="index.html";return}
+  $("#who").textContent=data.session.user.email+" · ";$("#app").hidden=false;load();
+});
+async function load(){
+  const[a,b]=await Promise.all([sb.from("metas").select("*").order("criado_em"),sb.from("meta_movimentos").select("*").order("data",{ascending:false})]);
+  if(a.error||b.error){erro("Não foi possível carregar: "+(a.error||b.error).message+". Confirma que correste o setup-v14.sql.");return}
+  erro("");ms=a.data||[];mv=b.data||[];draw();
+}
+const guardado=m=>mv.filter(x=>x.meta_id===m.id).reduce((n,x)=>n+Number(x.valor),0);
+function draw(){
+  let tot=0,obj=0,ok=0;
+  ms.forEach(m=>{const g=guardado(m);tot+=g;obj+=Number(m.objetivo);if(g>=Number(m.objetivo))ok++});
+  $("#sTot").textContent=fmt(tot);$("#sObj").textContent=fmt(obj);$("#sOk").textContent=ok+" de "+ms.length;
+  $("#list").innerHTML=ms.length?ms.map(card).join(""):'<p class="empty">Ainda não tens metas. Cria a primeira acima.</p>';
+}
+function card(m){
+  const g=guardado(m),o=Number(m.objetivo),p=Math.max(0,Math.min(1,g/o)),falta=Math.max(0,o-g),hoje=new Date();
+  let info="";
+  if(g>=o)info='<span class="in">Meta concluída 🎉</span>';
+  else{
+    info=`Faltam ${fmt(falta)}`;
+    if(m.prazo){
+      const pz=parse(m.prazo),meses=(pz.getFullYear()-hoje.getFullYear())*12+pz.getMonth()-hoje.getMonth();
+      if(pz<new Date(hoje.getFullYear(),hoje.getMonth(),hoje.getDate()))info+=` · <span class="out">prazo ultrapassado (${D(m.prazo)})</span>`;
+      else info+=` · até ${D(m.prazo)}`+(meses>=1?` · cerca de ${fmt(falta/meses)}/mês`:" · menos de 1 mês")
+    }
+  }
+  const L=mv.filter(x=>x.meta_id===m.id),aberto=abertos.has(m.id);
+  const hist=aberto?`<div class="mv">${L.length?L.map(x=>`<div class="row"><span>${D(x.data)}</span><span class="${Number(x.valor)<0?"out":"in"}">${fmt(Number(x.valor))} <button class="sm" data-dm="${x.id}" aria-label="Apagar movimento">×</button></span></div>`).join(""):'<p class="empty">Sem movimentos.</p>'}</div>`:"";
+  return `<div class="meta"><div class="hd"><b>${esc(m.nome)}</b><span>${fmt(g)} <small>de ${fmt(o)}</small></span></div>
+  <div class="bar" role="progressbar" aria-valuenow="${Math.round(p*100)}" aria-valuemin="0" aria-valuemax="100"><i style="width:${(p*100).toFixed(1)}%"></i></div>
+  <small>${Math.round(p*100)} % · ${info}</small>
+  <div style="margin-top:8px"><button class="sm" data-add="${m.id}">Adicionar</button> <button class="sm" data-ret="${m.id}">Retirar</button> <button class="sm" data-h="${m.id}">${aberto?"Esconder":"Movimentos ("+L.length+")"}</button> <button class="sm" data-edt="${m.id}">Editar</button> <button class="sm" data-del="${m.id}">Apagar</button></div>${hist}</div>`;
+}
+async function mover(m,sinal){
+  const r=prompt((sinal>0?"Valor a adicionar a «":"Valor a retirar de «")+m.nome+"» (€):");if(r===null)return;
+  const v=num(r);if(!(v>0)){alert("Valor inválido.");return}
+  if(sinal<0&&v>guardado(m)&&!confirm("Estás a retirar mais do que o guardado. Continuar?"))return;
+  const{error}=await sb.from("meta_movimentos").insert({meta_id:m.id,data:iso(new Date()),valor:sinal*v});
+  if(error)alert(error.message);
+}
+$("#list").addEventListener("click",async e=>{
+  const d=e.target.closest("button")?.dataset;if(!d)return;
+  if(d.dm){await sb.from("meta_movimentos").delete().eq("id",d.dm);load();return}
+  const m=ms.find(x=>x.id===(d.add||d.ret||d.h||d.edt||d.del));if(!m)return;
+  if(d.h){abertos.has(m.id)?abertos.delete(m.id):abertos.add(m.id);draw();return}
+  if(d.edt){startEdit(m);return}
+  if(d.add)await mover(m,1);
+  else if(d.ret)await mover(m,-1);
+  else{if(!confirm("Apagar a meta «"+m.nome+"» e todos os seus movimentos?"))return;await sb.from("metas").delete().eq("id",m.id)}
+  load();
+});
+function startEdit(m){
+  editId=m.id;$("#fTitle").textContent="Editar meta";$("#nome").value=m.nome;$("#obj").value=m.objetivo;$("#prazo").value=m.prazo||"";
+  $("#save").textContent="Atualizar meta";$("#cancel").hidden=false;window.scrollTo({top:0,behavior:"smooth"});$("#nome").focus();
+}
+function stopEdit(){editId=null;$("#f").reset();$("#fTitle").textContent="Nova meta";$("#save").textContent="Criar meta";$("#cancel").hidden=true}
+$("#cancel").onclick=stopEdit;
+$("#f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const nome=$("#nome").value.trim(),o=num($("#obj").value);
+  if(!nome||!(o>0)){erro("Indica um nome e um objetivo maior que zero.");return}
+  const row={nome,objetivo:o,prazo:$("#prazo").value||null};
+  $("#save").disabled=true;
+  const{error}=await(editId?sb.from("metas").update(row).eq("id",editId):sb.from("metas").insert(row));
+  $("#save").disabled=false;
+  if(error){erro("Não foi possível guardar: "+error.message);return}
+  erro(editId?"Meta atualizada.":"Meta criada.",true);stopEdit();load();
+});
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>

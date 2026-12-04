@@ -58,6 +58,7 @@ li .d{color:var(--mute);font-size:.85rem}
 li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
 .empty{color:var(--mute);margin:0}
 .wide{grid-column:1/-1}
+.bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--in);border-radius:4px}
 #gChart svg{width:100%;height:auto;display:block}
 #gChart .ax{stroke:var(--line);stroke-width:1}#gChart text{fill:var(--mute);font-size:11px}
 .authbox{max-width:380px;margin:12vh auto 0}
@@ -118,6 +119,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="gestor.html"><b>Gestor de despesas e faturas</b><span>Faturas em PDF, categorias e alertas de subida de preço.</span></a>
     <a class="card" href="todo.html"><b>To Do List</b><span>Tarefas pendentes, prazos e prioridades.</span></a>
     <a class="card" href="vencimentos.html"><b>Contas a pagar</b><span>Renda, seguros, impostos e faturas com datas de vencimento e avisos.</span></a>
+    <a class="card" href="metas.html"><b>Metas de poupança</b><span>Objetivos, progresso e quanto poupar por mês.</span></a>
   </div>
   <div style="margin-top:24px">
     <h2>Resumo geral</h2>
@@ -143,6 +145,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <section><h2>Tarefas</h2><div id="rTar"></div></section>
       <section class="wide"><h2>Alertas</h2><div id="rAl"></div></section>
       <section class="wide"><h2>Contas a pagar</h2><div id="rVen"></div></section>
+      <section class="wide"><h2>Metas de poupança</h2><div id="rMet"></div></section>
       <section class="wide"><h2>Contas e investimentos</h2><div id="rLista"></div></section>
     </div>
   </div>
@@ -255,7 +258,7 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f,vn]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn,mt,mm]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
@@ -263,7 +266,9 @@ async function resumo(){
     sb.from("etf_compras").select("etf_id,quantidade,preco,comissao"),
     sb.from("tarefas").select("titulo,prazo,hora,prazo_em").eq("concluida",false),
     sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura"),
-    sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc")
+    sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc"),
+    sb.from("metas").select("id,nome,objetivo").order("criado_em"),
+    sb.from("meta_movimentos").select("meta_id,valor")
   ]);
   if(my!==rsSeq)return;
 
@@ -323,6 +328,11 @@ async function resumo(){
   $("#rVen").innerHTML=vn.error?'<p class="empty">Ainda não há dados de vencimentos (corre o setup-v13.sql).</p>':
     `<p class="cmp" style="margin:0 0 6px">${vv.length} nos próximos 30 dias${vv.length?`, total ${fE(vv.reduce((n,x)=>n+n2(x.valor),0))}`:""}.</p>`+
     (vv.length?vv.slice(0,5).map(x=>`<div class="row"><span>${hE(x.titulo)}</span><small>${dB(x.data_venc)}${x.valor!=null?" · "+fE(n2(x.valor)):""}</small></div>`).join(""):'<p class="empty">Nada a pagar nos próximos 30 dias.</p>');
+
+  // metas
+  const MG=mm.data||[];
+  $("#rMet").innerHTML=mt.error?'<p class="empty">Ainda não há dados de metas (corre o setup-v14.sql).</p>':
+    (mt.data||[]).length?(mt.data||[]).slice(0,4).map(x=>{const g=MG.filter(r=>r.meta_id===x.id).reduce((n,r)=>n+n2(r.valor),0),o=n2(x.objetivo),p=Math.max(0,Math.min(1,g/o));return `<div style="margin:6px 0"><div class="row" style="border:0;padding:0"><span>${hE(x.nome)}</span><small>${fE(g)} de ${fE(o)} · ${Math.round(p*100)} %</small></div><div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Ainda não tens metas de poupança.</p>';
 
   // histórico
   if(!a.error&&!e.error&&!cp.error)historico(my,totC,eSnap,hoje,a.data||[],e.data||[]);
@@ -394,7 +404,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){
