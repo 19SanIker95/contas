@@ -150,6 +150,18 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     </div>
   </div>
   <section style="margin-top:20px">
+    <h2>Exportar para Excel (CSV)</h2>
+    <div class="exp" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
+      <div style="grid-column:1/-1"><label for="exDs">O que exportar</label>
+        <select id="exDs"><option value="transacoes">Transações (receitas e despesas)</option><option value="compras">Compras de ETFs</option><option value="vencimentos">Contas a pagar</option><option value="faturas">Faturas</option><option value="metas">Movimentos das metas de poupança</option></select></div>
+      <div><label for="exDe">De</label><input id="exDe" type="date"></div>
+      <div><label for="exAte">Até</label><input id="exAte" type="date"></div>
+    </div>
+    <div style="margin-top:10px"><button class="add" id="exGo" type="button" style="width:auto;padding:10px 16px">Descarregar CSV</button></div>
+    <p class="msg" id="exMsg" role="status"></p>
+    <p class="cmp">Abre diretamente no Excel (separador «;» e vírgula decimal). Deixa as datas em branco para exportar tudo.</p>
+  </section>
+  <section style="margin-top:20px">
     <h2>Cópia de segurança</h2>
     <p class="empty" id="bkInfo"></p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
@@ -401,6 +413,47 @@ try{
   const em=localStorage.getItem("email_lembrado");
   if(em){$("#email").value=em;$("#mMail").checked=true}
 }catch(_){$("#mSes").checked=true}
+
+/* ---------- Exportar CSV ---------- */
+{
+  const hoje=new Date();$("#exDe").value=hoje.getFullYear()+"-01-01";$("#exAte").value=dI(hoje);
+  const cel=v=>{
+    if(v==null)return"";
+    if(typeof v==="number")return String(v).replace(".",",");
+    if(typeof v==="boolean")return v?"sim":"não";
+    let t=String(v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;           // evita fórmulas injetadas no Excel
+    return /[";\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
+  };
+  const csv=(cab,L)=>"\uFEFF"+[cab.map(c=>c[0]).map(cel).join(";"),...L.map(r=>cab.map(c=>cel(r[c[1]])).join(";"))].join("\r\n");
+  const nm=async(t)=>Object.fromEntries((await fetchAll(()=>sb.from(t).select("id,nome"))).map(x=>[x.id,x.nome]));
+  const num=r=>{["valor","quantidade","preco","comissao","total","preco_unitario"].forEach(k=>{if(r[k]!=null&&r[k]!=="")r[k]=Number(r[k])});return r};
+  const DS={
+    transacoes:{col:"data",t:"transacoes",f:"transacoes",pre:async L=>{const c=await nm("contas");L.forEach(r=>{r.conta=c[r.conta_id]||"";r.tipo=r.tipo==="in"?"Receita":"Despesa"})},
+      cab:[["Data","data"],["Tipo","tipo"],["Descrição","descricao"],["Categoria","categoria"],["Valor (€)","valor"],["Conta","conta"]]},
+    compras:{col:"data",t:"etf_compras",f:"compras_etfs",pre:async L=>{const c=await nm("etfs");L.forEach(r=>{r.etf=c[r.etf_id]||"";r.total=Number(r.quantidade)*Number(r.preco)+Number(r.comissao||0)})},
+      cab:[["Data","data"],["ETF","etf"],["Quantidade","quantidade"],["Preço (€)","preco"],["Comissão (€)","comissao"],["Total (€)","total"]]},
+    vencimentos:{col:"data_venc",t:"vencimentos",f:"contas_a_pagar",pre:async L=>{L.forEach(r=>{r.estado=r.pago?"Pago":"Por pagar"})},
+      cab:[["Vencimento","data_venc"],["Descrição","titulo"],["Valor (€)","valor"],["Repete","repete"],["Categoria","categoria"],["Estado","estado"],["Pago em","pago_em"]]},
+    faturas:{col:"data_fatura",t:"faturas",f:"faturas",pre:async()=>{},
+      cab:[["Data","data_fatura"],["Fornecedor","fornecedor"],["Tipo","tipo"],["Total (€)","total"],["Preço unitário","preco_unitario"],["Unidade","unidade"]]},
+    metas:{col:"data",t:"meta_movimentos",f:"metas_poupanca",pre:async L=>{const c=await nm("metas");L.forEach(r=>{r.meta=c[r.meta_id]||""})},
+      cab:[["Data","data"],["Meta","meta"],["Valor (€)","valor"]]}
+  };
+  $("#exGo").onclick=async()=>{
+    const d=DS[$("#exDs").value],de=$("#exDe").value,ate=$("#exAte").value,m=$("#exMsg"),b=$("#exGo");
+    if(de&&ate&&de>ate){say(m,"A data inicial é posterior à final.","err");return}
+    b.disabled=true;say(m,"A preparar…");
+    try{
+      let L=await fetchAll(()=>{let q=sb.from(d.t).select("*");if(de)q=q.gte(d.col,de);if(ate)q=q.lte(d.col,ate);return q});
+      L.forEach(num);await d.pre(L);L.sort((x,y)=>String(x[d.col]).localeCompare(String(y[d.col])));
+      if(!L.length){say(m,"Não há registos neste intervalo.");return}
+      const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv(d.cab,L)],{type:"text/csv;charset=utf-8"}));
+      a.download=d.f+"_"+(de||"inicio")+"_"+(ate||"hoje")+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+      say(m,L.length+" registo(s) exportado(s).","ok");
+    }catch(err){say(m,"Não foi possível exportar: "+(err.message||err),"err")}
+    finally{b.disabled=false}
+  };
+}
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
