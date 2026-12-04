@@ -109,6 +109,16 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="gestor.html"><b>Gestor de despesas e faturas</b><span>Faturas em PDF, categorias e alertas de subida de preço.</span></a>
     <a class="card" href="todo.html"><b>To Do List</b><span>Tarefas pendentes, prazos e prioridades.</span></a>
   </div>
+  <section style="margin-top:20px">
+    <h2>Cópia de segurança</h2>
+    <p class="empty" id="bkInfo"></p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <button class="add" id="bkDown" type="button" style="width:auto;padding:10px 16px">Descarregar cópia (JSON)</button>
+      <button class="sm" id="bkUp" type="button">Restaurar de um ficheiro…</button>
+    </div>
+    <input id="bkFile" type="file" accept="application/json,.json" hidden>
+    <p class="msg" id="bkMsg" role="status"></p>
+  </section>
 </div>
 
 </main>
@@ -165,7 +175,7 @@ $("#logout").onclick=()=>sb.auth.signOut();
 let recovering=false;
 async function enter(){
   $("#auth").hidden=true;$("#hub").hidden=false;
-  $("#who").textContent=user.email+" · ";$("#pass").value="";
+  $("#who").textContent=user.email+" · ";$("#pass").value="";infoBk();
 }
 function onSession(session){
   const u=session?session.user:null;
@@ -177,6 +187,59 @@ function onSession(session){
 sb.auth.onAuthStateChange((ev,session)=>{if(ev==="PASSWORD_RECOVERY")recovering=true;setTimeout(()=>onSession(session),0)});
 sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$("#auth").hidden=false});
 
+
+/* ---------- Cópia de segurança ---------- */
+// A ordem respeita as dependências entre tabelas (necessária ao restaurar).
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias","etfs","etf_compras","faturas","tarefas"];
+async function todas(t){
+  const out=[];
+  for(let a=0;;a+=1000){
+    const{data,error}=await sb.from(t).select("*").order("id").range(a,a+999);
+    if(error)throw new Error(t+": "+error.message);
+    out.push(...data);if(data.length<1000)break;
+  }
+  return out;
+}
+function infoBk(){
+  let t=null;try{t=Number(localStorage.getItem("ultimo_backup"))||null}catch(_){}
+  const d=t?Math.floor((Date.now()-t)/864e5):null;
+  $("#bkInfo").textContent=d===null?"Ainda não descarregaste nenhuma cópia neste dispositivo. O plano gratuito do Supabase não faz cópias automáticas.":d===0?"Última cópia neste dispositivo: hoje.":`Última cópia neste dispositivo: há ${d} dia(s).${d>=30?" Convém fazer uma nova.":""}`;
+}
+$("#bkDown").onclick=async()=>{
+  const m=$("#bkMsg");$("#bkDown").disabled=true;say(m,"A preparar a cópia…");
+  try{
+    const tabelas={};
+    for(const t of TAB)tabelas[t]=await todas(t);
+    const blob=new Blob([JSON.stringify({versao:1,criado_em:new Date().toISOString(),email:user.email,tabelas},null,1)],{type:"application/json"});
+    const a=document.createElement("a");a.href=URL.createObjectURL(blob);
+    a.download="copia-seguranca-"+new Date().toISOString().slice(0,10)+".json";
+    document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    try{localStorage.setItem("ultimo_backup",String(Date.now()))}catch(_){}
+    const n=Object.values(tabelas).reduce((x,r)=>x+r.length,0);
+    say(m,`Cópia descarregada (${n} registos). Guarda o ficheiro num local seguro.`,"ok");infoBk();
+  }catch(e){say(m,"Não foi possível criar a cópia: "+e.message,"err")}
+  $("#bkDown").disabled=false;
+};
+$("#bkUp").onclick=()=>$("#bkFile").click();
+$("#bkFile").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  const m=$("#bkMsg");
+  try{
+    const j=JSON.parse(await f.text());
+    if(!j||j.versao!==1||!j.tabelas)throw new Error("ficheiro de cópia inválido.");
+    const n=TAB.reduce((x,t)=>x+(Array.isArray(j.tabelas[t])?j.tabelas[t].length:0),0);
+    if(!confirm(`Restaurar ${n} registos? Os registos com o mesmo identificador são substituídos pelos do ficheiro. Nada é apagado.`))return;
+    for(const t of TAB){
+      const rows=(Array.isArray(j.tabelas[t])?j.tabelas[t]:[]).map(r=>({...r,user_id:user.id}));
+      for(let a=0;a<rows.length;a+=500){
+        say(m,`A restaurar ${t}…`);
+        const{error}=await sb.from(t).upsert(rows.slice(a,a+500),{onConflict:"id"});
+        if(error)throw new Error(t+": "+error.message);
+      }
+    }
+    say(m,`Restauro concluído (${n} registos).`,"ok");
+  }catch(err){say(m,"Não foi possível restaurar: "+err.message,"err")}
+};
 </script>
 </body>
 </html>
