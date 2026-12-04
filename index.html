@@ -82,6 +82,11 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 .card span{color:var(--mute);font-size:.9rem}
 .card:hover,.card:focus-visible{border-color:var(--in)}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17262f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contas">
 </head>
 <body>
 <main>
@@ -440,5 +445,6 @@ $("#bkFile").onchange=async e=>{
   }catch(err){say(m,"Não foi possível restaurar: "+err.message,"err")}
 };
 </script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>

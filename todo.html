@@ -83,6 +83,11 @@ input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top
 .fim{color:var(--mute);text-decoration:line-through}
 textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
 </style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17262f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contas">
 </head>
 <body>
 <main>
@@ -261,5 +266,6 @@ $("#aTest").onclick=async()=>{
   am(error?"Não foi possível enviar o teste: "+error.message:"Teste enviado. Pode demorar alguns segundos a chegar.",error?"err":"ok");
 };
 </script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
 </body>
 </html>
