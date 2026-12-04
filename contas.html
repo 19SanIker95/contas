@@ -232,7 +232,12 @@ const say=(el,txt,cls)=>{el.textContent=txt||"";el.className="msg"+(cls?" "+cls:
 let period="month",ref=iso(new Date()),user=null,mode="login",seq=0;
 
 /* ---------- Sessão ---------- */
-$("#logout").onclick=()=>sb.auth.signOut();
+$("#logout").onclick=async()=>{
+  // Termina a sessão mesmo que o pedido ao servidor falhe (rede, bloqueio, sessão expirada).
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
 async function enter(){
   $("#app").hidden=false;$("#who").textContent=user.email+" · ";
   await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();loadEtfs().then(()=>cotar(true));render();

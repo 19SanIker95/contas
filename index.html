@@ -185,7 +185,12 @@ $("#authForm").addEventListener("submit",async e=>{
   }finally{$("#authBtn").disabled=false}
 });
 
-$("#logout").onclick=()=>sb.auth.signOut();
+$("#logout").onclick=async()=>{
+  // Termina a sessão mesmo que o pedido ao servidor falhe (rede, bloqueio, sessão expirada).
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
 
 let recovering=false;
 async function enter(){

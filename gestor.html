@@ -142,7 +142,12 @@ const NOMES={luz:"Luz",agua:"Água",gas:"Gás",telecomunicacoes:"Telecomunicaç�
 let user=null,fat=[],catsNomes=[];
 
 /* ---------- Sessão ---------- */
-$("#logout").onclick=()=>sb.auth.signOut();
+$("#logout").onclick=async()=>{
+  // Termina a sessão mesmo que o pedido ao servidor falhe (rede, bloqueio, sessão expirada).
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
 sb.auth.getSession().then(({data})=>{
   if(!data.session){location.href="index.html";return}
