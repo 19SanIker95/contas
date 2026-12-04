@@ -81,6 +81,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 .card:hover,.card:focus-visible{border-color:var(--in)}
 input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
 .fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
 </style>
 </head>
 <body>
@@ -95,6 +96,8 @@ input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top
     <h2>Nova tarefa</h2>
     <form id="f">
       <div class="full"><label for="titulo">Tarefa</label><input id="titulo" maxlength="200" placeholder="O que tens de fazer?" required></div>
+      <div class="full"><label for="desc">Descrição (opcional)</label><textarea id="desc" rows="2" maxlength="2000"></textarea></div>
+      <div class="full"><label for="itens">Checklist (opcional, um item por linha)</label><textarea id="itens" rows="4" placeholder="Leite&#10;Pão&#10;Ovos"></textarea></div>
       <div><label for="prazo">Data limite (opcional)</label><input id="prazo" type="date"></div>
       <div><label for="pri">Prioridade</label><select id="pri"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baixa">Baixa</option></select></div>
       <button class="add" type="submit" id="save">Adicionar tarefa</button>
@@ -120,6 +123,11 @@ const D=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{weekday:"short",d
 const PRI={alta:0,normal:1,baixa:2},PN={alta:"Prioridade alta",normal:"Normal",baixa:"Prioridade baixa"};
 const erro=t=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?" err":"")};
 let user=null,tar=[],filtro="pend",editId=null;
+const estado=new Map();
+function parseItens(txt,antigos){
+  const ok=new Map((antigos||[]).map(i=>[i.t.toLowerCase(),i.ok]));
+  return txt.split("\n").map(l=>l.replace(/^\s*(?:[-*•]|\d+[.)])\s+/,"").trim()).filter(Boolean).slice(0,100).map(t=>({t:t.slice(0,120),ok:ok.get(t.toLowerCase())||false}));
+}
 
 /* ---------- Sessão ---------- */
 $("#logout").onclick=()=>sb.auth.signOut();
@@ -144,11 +152,22 @@ function draw(){
   $("#list").innerHTML=v.length?v.map(t=>{
     const atraso=!t.concluida&&t.prazo&&t.prazo<h,hojeT=!t.concluida&&t.prazo===h;
     const meta=[t.prazo?(atraso?`<span class="out">${D(t.prazo)} (em atraso)</span>`:hojeT?"<b>Hoje</b>":D(t.prazo)):"",t.prioridade==="normal"?"":PN[t.prioridade]].filter(Boolean).join(", ");
-    return `<div class="row" style="align-items:flex-start"><span style="display:flex;gap:10px;align-items:flex-start"><input type="checkbox" data-chk="${t.id}" ${t.concluida?"checked":""} aria-label="Marcar como concluída"><span class="${t.concluida?"fim":""}">${esc(t.titulo)}${meta?`<small style="display:block">${meta}</small>`:""}</span></span><span><button class="sm" data-edt="${t.id}">Editar</button> <button class="sm" data-del="${t.id}">Apagar</button></span></div>`}).join(""):`<p class="empty">${filtro==="pend"?"Sem tarefas pendentes.":filtro==="fim"?"Ainda não concluíste nenhuma tarefa.":"Ainda não há tarefas."}</p>`;
+    const its=t.itens||[],nok=its.filter(i=>i.ok).length,op=estado.has(t.id)?estado.get(t.id):!t.concluida;
+    const det=t.descricao?`<span style="display:block;white-space:pre-wrap;font-size:.9rem;color:var(--mute);margin-top:4px">${esc(t.descricao)}</span>`:"";
+    const chk=its.length?`<details data-det="${t.id}" ${op?"open":""} style="margin-top:6px"><summary style="cursor:pointer;font-size:.85rem;color:var(--mute)">Checklist ${nok}/${its.length}</summary>${its.map((i,n)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-it="${t.id}:${n}" ${i.ok?"checked":""}><span class="${i.ok?"fim":""}">${esc(i.t)}</span></label>`).join("")}</details>`:"";
+    return `<div class="row" style="align-items:flex-start"><span style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0"><input type="checkbox" data-chk="${t.id}" ${t.concluida?"checked":""} aria-label="Marcar como concluída"><span style="min-width:0"><span class="${t.concluida?"fim":""}">${esc(t.titulo)}</span>${meta?`<small style="display:block">${meta}</small>`:""}${det}${chk}</span></span><span><button class="sm" data-edt="${t.id}">Editar</button> <button class="sm" data-del="${t.id}">Apagar</button></span></div>`}).join(""):`<p class="empty">${filtro==="pend"?"Sem tarefas pendentes.":filtro==="fim"?"Ainda não concluíste nenhuma tarefa.":"Ainda não há tarefas."}</p>`;
 }
 $("#tabs").addEventListener("click",e=>{const f=e.target.dataset.f;if(f){filtro=f;draw()}});
+$("#list").addEventListener("toggle",e=>{const id=e.target.dataset&&e.target.dataset.det;if(id)estado.set(id,e.target.open)},true);
 $("#list").addEventListener("click",async e=>{
   const d=e.target.dataset;
+  if(d.it){
+    const[id,n]=d.it.split(":"),t=tar.find(x=>x.id===id);if(!t||!t.itens[+n])return;
+    t.itens[+n].ok=e.target.checked;draw();
+    const r=await sb.from("tarefas").update({itens:t.itens}).eq("id",id);
+    if(r.error){erro("Não foi possível atualizar a checklist: "+r.error.message);load()}
+    return;
+  }
   if(d.chk){
     const feita=e.target.checked;
     const r=await sb.from("tarefas").update({concluida:feita,concluida_em:feita?new Date().toISOString():null}).eq("id",d.chk);
@@ -161,7 +180,7 @@ $("#list").addEventListener("click",async e=>{
   await sb.from("tarefas").delete().eq("id",t.id);load();
 });
 function startEdit(t){
-  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#pri").value=t.prioridade;
+  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#pri").value=t.prioridade;$("#desc").value=t.descricao||"";$("#itens").value=(t.itens||[]).map(i=>i.t).join("\n");
   $("#save").textContent="Atualizar tarefa";$("#cancel").hidden=false;$("#titulo").focus();
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -169,7 +188,8 @@ function stopEdit(){editId=null;$("#f").reset();$("#save").textContent="Adiciona
 $("#cancel").onclick=stopEdit;
 $("#f").addEventListener("submit",async e=>{
   e.preventDefault();
-  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value};
+  const ant=editId?(tar.find(x=>x.id===editId)||{}).itens:[];
+  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value,descricao:$("#desc").value.trim()||null,itens:parseItens($("#itens").value,ant)};
   if(!row.titulo)return;
   $("#save").disabled=true;
   const{error}=await(editId?sb.from("tarefas").update(row).eq("id",editId):sb.from("tarefas").insert(row));
