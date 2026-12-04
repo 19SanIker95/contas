@@ -58,6 +58,8 @@ li .d{color:var(--mute);font-size:.85rem}
 li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
 .empty{color:var(--mute);margin:0}
 .wide{grid-column:1/-1}
+#gChart svg{width:100%;height:auto;display:block}
+#gChart .ax{stroke:var(--line);stroke-width:1}#gChart text{fill:var(--mute);font-size:11px}
 .authbox{max-width:380px;margin:12vh auto 0}
 .authbox form{grid-template-columns:1fr}
 .msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
@@ -110,6 +112,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="contas.html"><b>As minhas contas</b><span>Receitas, despesas, contas, orçamentos e ETFs.</span></a>
     <a class="card" href="gestor.html"><b>Gestor de despesas e faturas</b><span>Faturas em PDF, categorias e alertas de subida de preço.</span></a>
     <a class="card" href="todo.html"><b>To Do List</b><span>Tarefas pendentes, prazos e prioridades.</span></a>
+    <a class="card" href="vencimentos.html"><b>Contas a pagar</b><span>Renda, seguros, impostos e faturas com datas de vencimento e avisos.</span></a>
   </div>
   <div style="margin-top:24px">
     <h2>Resumo geral</h2>
@@ -125,9 +128,16 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <div><span>Despesas</span><b class="out" id="rOut">…</b></div>
       <div><span>Saldo do mês</span><b id="rNet">…</b></div>
     </div>
+    <section style="margin-top:18px">
+      <h2>Evolução do património</h2>
+      <div class="tabs" role="tablist" id="gTabs"><button role="tab" data-g="3" aria-selected="false">3 meses</button><button role="tab" data-g="12" aria-selected="true">12 meses</button><button role="tab" data-g="0" aria-selected="false">Tudo</button></div>
+      <div id="gChart" style="margin-top:10px"></div>
+      <p class="cmp" id="gInfo"></p>
+    </section>
     <div class="grid">
       <section><h2>Tarefas</h2><div id="rTar"></div></section>
-      <section><h2>Alertas</h2><div id="rAl"></div></section>
+      <section class="wide"><h2>Alertas</h2><div id="rAl"></div></section>
+      <section class="wide"><h2>Contas a pagar</h2><div id="rVen"></div></section>
       <section class="wide"><h2>Contas e investimentos</h2><div id="rLista"></div></section>
     </div>
   </div>
@@ -240,14 +250,15 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
     sb.from("etfs").select("*").order("nome"),
     sb.from("etf_compras").select("etf_id,quantidade,preco,comissao"),
     sb.from("tarefas").select("titulo,prazo,hora,prazo_em").eq("concluida",false),
-    sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura")
+    sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura"),
+    sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc")
   ]);
   if(my!==rsSeq)return;
 
@@ -262,6 +273,7 @@ async function resumo(){
     return{nome:x.nome,v,cu};
   });
   const eGain=eVal-eCost;
+  const eSnap=(e.data||[]).reduce((n,x)=>{const q=ls.filter(l=>l.etf_id===x.id),un=q.reduce((k,l)=>k+n2(l.quantidade),0),cu=q.reduce((k,l)=>k+n2(l.quantidade)*n2(l.preco)+n2(l.comissao),0);return n+(x.preco_atual==null?cu:un*Number(x.preco_atual))},0);
   $("#rCon").textContent=a.error?"—":fE(totC);
   $("#rEtf").textContent=e.error?"—":fE(eVal);
   $("#rEtfG").textContent=etfs.length&&eCost>0?gl(eGain,eGain/eCost):"";
@@ -298,7 +310,17 @@ async function resumo(){
   });
   sub.sort((x,y)=>y.d.localeCompare(x.d));
   const alH=al.map(x=>x.html).join("")+sub.slice(0,4).map(x=>`<div class="row"><span>Subida de preço: <b>${hE(x.f)}</b></span><small class="out">${hE(x.t)}</small></div>`).join("");
-  $("#rAl").innerHTML=alH||'<p class="empty">Sem alertas: orçamentos dentro dos limites e sem subidas de preço recentes.</p>';
+  const atrV=(vn.data||[]).filter(x=>x.data_venc<hoje).map(x=>`<div class="row"><span>Vencimento em atraso: <b>${hE(x.titulo)}</b></span><small class="out">${dB(x.data_venc)}${x.valor!=null?" · "+fE(n2(x.valor)):""}</small></div>`).join("");
+  $("#rAl").innerHTML=(atrV+alH)||'<p class="empty">Sem alertas: orçamentos dentro dos limites e sem subidas de preço recentes.</p>';
+
+  // vencimentos
+  const vp=vn.data||[],lim30=dI(new Date(y,m,now.getDate()+30)),vv=vp.filter(x=>x.data_venc>=hoje&&x.data_venc<=lim30);
+  $("#rVen").innerHTML=vn.error?'<p class="empty">Ainda não há dados de vencimentos (corre o setup-v13.sql).</p>':
+    `<p class="cmp" style="margin:0 0 6px">${vv.length} nos próximos 30 dias${vv.length?`, total ${fE(vv.reduce((n,x)=>n+n2(x.valor),0))}`:""}.</p>`+
+    (vv.length?vv.slice(0,5).map(x=>`<div class="row"><span>${hE(x.titulo)}</span><small>${dB(x.data_venc)}${x.valor!=null?" · "+fE(n2(x.valor)):""}</small></div>`).join(""):'<p class="empty">Nada a pagar nos próximos 30 dias.</p>');
+
+  // histórico
+  if(!a.error&&!e.error&&!cp.error)historico(my,totC,eSnap,hoje,a.data||[],e.data||[]);
 
   // lista de contas e ETFs
   $("#rLista").innerHTML=(contas.length||etfs.length)?
@@ -306,6 +328,56 @@ async function resumo(){
     etfs.map(x=>`<div class="row"><span>${hE(x.nome)} <small>ETF</small></span><span>${x.v==null?"<small>sem preço atual</small>":`${fE(x.v)} <small style="color:var(${x.v-x.cu>=0?"--in":"--out"})">${gl(x.v-x.cu,x.cu?(x.v-x.cu)/x.cu:null)}</small>`}</span></div>`).join(""):
     '<p class="empty">Ainda não há contas nem ETFs.</p>';
 }
+/* ---------- Evolução do património ---------- */
+let gPts=[],gRange=12;
+async function fetchAll(q){const out=[];for(let i=0;;i+=1000){const{data,error}=await q().order("id").range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
+async function historico(my,totC,eVal,hoje,contas,etfs){
+  try{
+    const up=await sb.from("patrimonio_historico").upsert({data:hoje,contas:Math.round(totC*100)/100,etfs:Math.round(eVal*100)/100,estimado:false},{onConflict:"user_id,data"});
+    if(up.error)throw up.error;
+    const ex=await sb.from("patrimonio_historico").select("id",{count:"exact",head:true});
+    if(!ex.error&&ex.count<=1)await backfill(contas);
+    const h=await sb.from("patrimonio_historico").select("data,contas,etfs,estimado").order("data");
+    if(h.error)throw h.error;
+    if(my!==rsSeq)return;
+    gPts=h.data.map(r=>({d:r.data,v:n2(r.contas)+n2(r.etfs),est:r.estimado})).sort((x,y)=>x.d.localeCompare(y.d));
+    drawG();
+  }catch(err){$("#gChart").innerHTML='<p class="empty">Gráfico indisponível'+(err&&err.message?": "+hE(err.message):"")+'. Confirma que correste o setup-v13.sql.</p>';$("#gInfo").textContent=""}
+}
+async function backfill(contas){
+  const tr=await fetchAll(()=>sb.from("transacoes").select("id,tipo,valor,data")),
+        cp=await fetchAll(()=>sb.from("etf_compras").select("id,data,quantidade,preco,comissao"));
+  const ini=contas.reduce((n,x)=>n+n2(x.saldo_inicial),0),now=new Date(),rows=[];
+  for(let i=12;i>=1;i--){
+    const dt=new Date(now.getFullYear(),now.getMonth()-i+1,0),k=dI(dt);
+    const c=ini+tr.filter(x=>x.data<=k).reduce((n,x)=>n+(x.tipo==="in"?1:-1)*n2(x.valor),0);
+    const e=cp.filter(x=>x.data<=k).reduce((n,x)=>n+n2(x.quantidade)*n2(x.preco)+n2(x.comissao),0);
+    rows.push({data:k,contas:Math.round(c*100)/100,etfs:Math.round(e*100)/100,estimado:true});
+  }
+  await sb.from("patrimonio_historico").upsert(rows,{onConflict:"user_id,data",ignoreDuplicates:true});
+}
+function drawG(){
+  const el=$("#gChart");let L=gPts;
+  if(gRange){const c=new Date();c.setMonth(c.getMonth()-gRange);const k=dI(c);L=L.filter(p=>p.d>=k)}
+  document.querySelectorAll("#gTabs button").forEach(b=>b.setAttribute("aria-selected",String(+b.dataset.g===gRange)));
+  if(L.length<2){el.innerHTML='<p class="empty">O gráfico começa a formar-se com os dados de hoje; volta a abrir o menu nos próximos dias.</p>';$("#gInfo").textContent="";return}
+  const W=Math.max(300,Math.round(el.clientWidth||640)),H=210,pl=58,pr=12,pt=12,pb=26,t0=new Date(L[0].d).getTime(),t1=new Date(L[L.length-1].d).getTime()||t0+1;
+  let mn=Math.min(...L.map(p=>p.v)),mx=Math.max(...L.map(p=>p.v));if(mx===mn){mx+=1;mn-=1}const pad=(mx-mn)*.08;mn-=pad;mx+=pad;
+  const X=d=>pl+(new Date(d).getTime()-t0)/Math.max(1,t1-t0)*(W-pl-pr),Y=v=>pt+(1-(v-mn)/(mx-mn))*(H-pt-pb);
+  const seg=(a,dash)=>a.length>1?`<polyline fill="none" stroke="var(--in)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"${dash?' stroke-dasharray="5 5" opacity=".7"':""} points="${a.map(p=>X(p.d).toFixed(1)+","+Y(p.v).toFixed(1)).join(" ")}"/>`:"";
+  let est=[],real=[],lines="";
+  L.forEach((p,i)=>{if(p.est){est.push(p)}else{if(!real.length&&est.length){est.push(p);lines+=seg(est,true);est=[]}real.push(p)}});
+  if(est.length)lines+=seg(est,true);lines+=seg(real,false);
+  const fk=n=>new Intl.NumberFormat("pt-PT",{maximumFractionDigits:0}).format(n)+" €";
+  const ticks=[0,1,2,3].map(i=>{const v=mn+(mx-mn)*i/3,y=Y(v);return `<line class="ax" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fk(v)}</text>`}).join("");
+  const fd=d=>new Date(d+"T00:00:00").toLocaleDateString("pt-PT",{month:"short",year:"2-digit"});
+  const last=L[L.length-1];
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do património de ${fd(L[0].d)} a ${fd(last.d)}">${ticks}${lines}<circle cx="${X(last.d)}" cy="${Y(last.v)}" r="4" fill="var(--in)"/><text x="${pl}" y="${H-6}">${fd(L[0].d)}</text><text x="${W-pr}" y="${H-6}" text-anchor="end">${fd(last.d)}</text></svg>`;
+  const dv=last.v-L[0].v,pc=L[0].v?dv/Math.abs(L[0].v):null;
+  $("#gInfo").innerHTML=`${fE(L[0].v)} → <b>${fE(last.v)}</b> (<span class="${dv<0?"out":"in"}">${gl(dv,pc)}</span>)${L.some(p=>p.est)?" · tracejado = estimativa (ETFs ao custo investido)":""}`;
+}
+$("#gTabs").addEventListener("click",e=>{const g=e.target.dataset.g;if(g!==undefined){gRange=+g;drawG()}});
+
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&!$("#hub").hidden)resumo()});
 
 /* ---------- Lembrar sessão e email ---------- */
@@ -317,7 +389,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){

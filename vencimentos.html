@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Contas a pagar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efeb;--card:#f8faf8;--ink:#17262f;--mute:#5d6e75;--line:#cdd8d2;--in:#0e7a6b;--out:#b23a48;--acc:#17262f;--accink:#f8faf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a20;--card:#17262f;--ink:#e6eeea;--mute:#8fa3aa;--line:#2a3d47;--in:#3cc2ad;--out:#ee7b88;--acc:#e6eeea;--accink:#0f1a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:1.1rem;font-weight:700;margin:0}
+.link{border:0;background:transparent;color:var(--mute);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;padding:6px}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:9px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.nav strong{font-size:1.05rem}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.1rem;cursor:pointer}
+.nav .hoje{width:auto;border-radius:20px;padding:0 14px;font:inherit;font-size:.9rem}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sum div{background:var(--card);padding:14px 12px}
+.sum span{display:block;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:clamp(1.05rem,4.2vw,1.55rem);font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.in{color:var(--in)}.out{color:var(--out)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+section,.authbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:.95rem;margin:0 0 12px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form .full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:40px}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;border-radius:10px;padding:11px;cursor:pointer}
+.add:disabled{opacity:.6;cursor:wait}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:2px}
+.bk{flex:1 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}
+.pair{display:flex;align-items:flex-end;gap:1px;height:100%;width:100%}
+.pair i{flex:1;display:block;border-radius:3px 3px 0 0;min-height:0}
+.pair .a{background:var(--in)}.pair .b{background:var(--out)}
+.lbl{display:flex;gap:3px;font-size:.68rem;color:var(--mute);margin-top:4px;overflow:hidden}
+.lbl span{flex:1 0 12px;text-align:center;min-width:12px}
+.cat{margin-bottom:10px}
+.cat .t{display:flex;justify-content:space-between;font-size:.9rem}
+.cat .r{height:7px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}
+.cat .r i{display:block;height:100%;background:var(--out);border-radius:4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:52px 1fr auto 32px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li small{color:var(--mute);display:block;font-size:.78rem}
+li .d{color:var(--mute);font-size:.85rem}
+li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
+.empty{color:var(--mute);margin:0}
+.wide{grid-column:1/-1}
+.authbox{max-width:380px;margin:12vh auto 0}
+.authbox form{grid-template-columns:1fr}
+.msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
+.msg.err{color:var(--out)}.msg.ok{color:var(--in)}
+.switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--mute);vertical-align:middle;margin-left:4px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card b{display:block;font-size:1.1rem;margin-bottom:4px}
+.card span{color:var(--mute);font-size:.9rem}
+.card:hover,.card:focus-visible{border-color:var(--in)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
+.fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal .h{font-weight:500;font-size:.72rem;color:var(--mute);text-align:center}
+.cal button{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:inherit;font-size:.85rem;cursor:pointer;padding:2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.cal button.sel{outline:2px solid var(--in)}
+.dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--out)}
+.dot.ok{background:var(--in)}.dot.vz{visibility:hidden}
+</style>
+</head>
+<body>
+<main>
+<div id="app" hidden>
+  <div class="top">
+    <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
+    <h1>Contas a pagar</h1>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+  </div>
+  <div class="sum">
+    <div><span>A pagar em 30 dias</span><b class="out" id="s30">…</b></div>
+    <div><span>Em atraso</span><b id="sAtr">…</b><span id="sAtrN"></span></div>
+    <div><span>Pago este mês</span><b class="in" id="sPago">…</b></div>
+  </div>
+  <section style="margin-top:16px">
+    <h2 id="fTitle">Novo vencimento</h2>
+    <form id="f">
+      <div class="full"><label for="titulo">Descrição</label><input id="titulo" maxlength="120" placeholder="Ex.: renda, seguro do carro, IMI" required></div>
+      <div><label for="valor">Valor (€, opcional)</label><input id="valor" type="number" step="0.01" min="0" inputmode="decimal"></div>
+      <div><label for="data">Data de vencimento</label><input id="data" type="date" required></div>
+      <div><label for="rep">Repetir</label><select id="rep"><option value="nao">Não repete</option><option value="mensal">Todos os meses</option><option value="anual">Todos os anos</option></select></div>
+      <div><label for="aviso">Avisar</label><select id="aviso"><option value="">Sem aviso</option><option value="0">No próprio dia</option><option value="1">1 dia antes</option><option value="3">3 dias antes</option><option value="7">7 dias antes</option></select></div>
+      <div><label for="cat">Categoria</label><select id="cat"></select></div>
+      <div><label for="conta">Ao pagar, lançar em</label><select id="conta"></select></div>
+      <button class="add" type="submit" id="save">Adicionar vencimento</button>
+      <button class="sm full" type="button" id="cancel" hidden>Cancelar edição</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="cmp">Os avisos chegam às 09:00 do dia escolhido, pelos canais definidos nas definições de alertas da To Do List.</p>
+  </section>
+  <section style="margin-top:16px">
+    <h2>Calendário</h2>
+    <div class="nav">
+      <button id="cPrev" type="button" aria-label="Mês anterior">‹</button>
+      <strong id="calLbl"></strong>
+      <button id="cNext" type="button" aria-label="Mês seguinte">›</button>
+    </div>
+    <div class="cal" id="cal"></div>
+  </section>
+  <section style="margin-top:16px">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div id="list" style="margin-top:12px"></div>
+  </section>
+</div>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AUTH_STORE=(()=>{
+  // Sessão no armazenamento permanente (lembrar) ou só até fechar o separador (não lembrar).
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
+const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
+const D=s=>parse(s).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"});
+const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+const AV={0:"no dia",1:"1 dia antes",3:"3 dias antes",7:"7 dias antes"};
+const RP={nao:"",mensal:"todos os meses",anual:"todos os anos"};
+let user=null,vs=[],contas=[],cats=[],filtro="prox",mes=new Date(),diaSel=null,editId=null;
+mes=new Date(mes.getFullYear(),mes.getMonth(),1);
+
+/* ---------- Sessão ---------- */
+$("#logout").onclick=async()=>{
+  // Termina a sessão mesmo que o pedido ao servidor falhe (rede, bloqueio, sessão expirada).
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
+sb.auth.getSession().then(({data})=>{
+  if(!data.session){location.href="index.html";return}
+  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;init();
+});
+async function init(){
+  const[c,k]=await Promise.all([sb.from("contas").select("id,nome").order("nome"),sb.from("categorias").select("nome").eq("tipo","out").order("nome")]);
+  contas=c.data||[];cats=(k.data||[]).map(x=>x.nome);
+  $("#cat").innerHTML=(cats.length?cats:["Outros"]).map(n=>`<option>${esc(n)}</option>`).join("");
+  $("#conta").innerHTML='<option value="">Não lançar nas contas</option>'+contas.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("");
+  $("#data").value=iso(new Date());
+  load();
+}
+async function load(){
+  const{data,error}=await sb.from("vencimentos").select("*").order("data_venc");
+  if(error){erro("Não foi possível carregar os vencimentos: "+error.message);return}
+  erro("");vs=(data||[]).map(v=>({...v,valor:v.valor==null?null:Number(v.valor)}));draw();
+}
+
+/* ---------- Ecrã ---------- */
+function rel(d,hoje){const n=Math.round((parse(d)-parse(hoje))/864e5);return n===0?"hoje":n===1?"amanhã":n>1?`daqui a ${n} dias`:n===-1?"ontem":`há ${-n} dias`}
+const soma=a=>a.reduce((n,v)=>n+(v.valor||0),0);
+function draw(){
+  const hoje=iso(new Date()),pend=vs.filter(v=>!v.pago),n=new Date(),d30=iso(new Date(n.getFullYear(),n.getMonth(),n.getDate()+30));
+  const atr=pend.filter(v=>v.data_venc<hoje);
+  $("#s30").textContent=fmt(soma(pend.filter(v=>v.data_venc>=hoje&&v.data_venc<=d30)));
+  $("#sAtr").textContent=fmt(soma(atr));$("#sAtr").className=atr.length?"out":"";
+  $("#sAtrN").textContent=atr.length?atr.length+" vencimento(s)":"nenhum";
+  $("#sPago").textContent=fmt(soma(vs.filter(v=>v.pago&&(v.pago_em||"").startsWith(hoje.slice(0,7)))));
+  drawCal(hoje);drawList(hoje);
+}
+function drawCal(hoje){
+  const y=mes.getFullYear(),m=mes.getMonth(),dim=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
+  const t=mes.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#calLbl").textContent=t.charAt(0).toUpperCase()+t.slice(1);
+  let h=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<b class="h">${x}</b>`).join("");
+  for(let i=0;i<off;i++)h+="<span></span>";
+  for(let d=1;d<=dim;d++){
+    const k=iso(new Date(y,m,d)),it=vs.filter(v=>v.data_venc===k),tudo=it.length&&it.every(v=>v.pago);
+    h+=`<button type="button" data-dia="${k}" class="${diaSel===k?"sel":""}" ${k===hoje?'style="border-color:var(--in)"':""} aria-label="${d}: ${it.length} vencimento(s)"><span>${d}</span><i class="dot${it.length?(tudo?" ok":""):" vz"}"></i></button>`;
+  }
+  $("#cal").innerHTML=h;
+}
+function row(v,hoje){
+  const atr=!v.pago&&v.data_venc<hoje,cn=(contas.find(c=>c.id===v.conta_id)||{}).nome;
+  const meta=[v.pago?"pago a "+D(v.pago_em||v.data_venc):`<span class="${atr?"out":""}">${D(v.data_venc)} (${rel(v.data_venc,hoje)})</span>`,RP[v.repete]||"",v.categoria||"",!v.pago&&v.aviso_dias!=null?"aviso "+AV[v.aviso_dias]+(v.avisado_em?" (enviado)":""):"",cn?"conta: "+esc(cn):""].filter(Boolean).join(", ");
+  return `<div class="row" style="align-items:flex-start"><span style="min-width:0"><span class="${v.pago?"fim":""}">${esc(v.titulo)}</span><small style="display:block">${meta}</small></span><span style="text-align:right"><b>${v.valor!=null?fmt(v.valor):"<small>valor por definir</small>"}</b><br>${v.pago?`<button class="sm" data-und="${v.id}">Desfazer</button>`:`<button class="sm" data-pag="${v.id}">Pagar</button>`} <button class="sm" data-edt="${v.id}">Editar</button> <button class="sm" data-del="${v.id}">Apagar</button></span></div>`;
+}
+function drawList(hoje){
+  const cmp=(a,b)=>a.data_venc.localeCompare(b.data_venc);
+  const pend=vs.filter(v=>!v.pago).sort(cmp),pagos=vs.filter(v=>v.pago).sort((a,b)=>(b.pago_em||"").localeCompare(a.pago_em||""));
+  $("#tabs").innerHTML=[["prox","Por pagar",pend.length],["pagos","Pagos",pagos.length],["todos","Todos",vs.length]].map(([k,n,c])=>`<button role="tab" aria-selected="${k===filtro&&!diaSel}" data-f="${k}">${n} (${c})</button>`).join("");
+  const l=diaSel?vs.filter(v=>v.data_venc===diaSel):filtro==="prox"?pend:filtro==="pagos"?pagos:[...vs].sort(cmp);
+  const chip=diaSel?`<p class="cmp" style="margin:0 0 8px">Dia ${D(diaSel)} <button class="sm" data-limpar="1">Ver todos</button></p>`:"";
+  $("#list").innerHTML=chip+(l.length?l.map(v=>row(v,hoje)).join(""):`<p class="empty">${diaSel?"Sem vencimentos neste dia.":filtro==="pagos"?"Ainda não pagaste nenhum vencimento.":"Sem vencimentos por pagar."}</p>`);
+}
+$("#tabs").addEventListener("click",e=>{const f=e.target.dataset.f;if(f){filtro=f;diaSel=null;draw()}});
+$("#cal").addEventListener("click",e=>{const b=e.target.closest("button[data-dia]");if(!b)return;diaSel=diaSel===b.dataset.dia?null:b.dataset.dia;draw()});
+$("#cPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);drawCal(iso(new Date()))};
+$("#cNext").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()+1,1);drawCal(iso(new Date()))};
+
+/* ---------- Pagar e repetir ---------- */
+function proxima(v){
+  const d=parse(v.data_venc),dia=v.dia_mes||d.getDate();let y=d.getFullYear(),m=d.getMonth();
+  if(v.repete==="mensal")m+=1;else y+=1;
+  const dim=new Date(y,m+1,0).getDate();
+  return iso(new Date(y,m,Math.min(dia,dim)));
+}
+async function pagar(v){
+  let valor=v.valor,tid=null;
+  if(v.conta_id){
+    const r=prompt("Valor pago de «"+v.titulo+"» (€):",v.valor??"");if(r===null)return;
+    valor=num(r);if(!(valor>0)){alert("Valor inválido.");return}
+    const{data,error}=await sb.from("transacoes").insert({conta_id:v.conta_id,tipo:"out",data:iso(new Date()),descricao:v.titulo,categoria:v.categoria||"Outros",valor}).select("id").single();
+    if(error){alert("Não foi possível lançar nas contas: "+error.message);return}
+    tid=data.id;
+  }
+  const u=await sb.from("vencimentos").update({pago:true,pago_em:iso(new Date()),valor,transacao_id:tid}).eq("id",v.id);
+  if(u.error){alert(u.error.message);return}
+  if(v.repete!=="nao"){
+    const n=await sb.from("vencimentos").upsert({titulo:v.titulo,valor,data_venc:proxima(v),dia_mes:v.dia_mes,repete:v.repete,aviso_dias:v.aviso_dias,categoria:v.categoria,conta_id:v.conta_id,origem_id:v.id},{onConflict:"origem_id",ignoreDuplicates:true});
+    if(n.error)alert("Pago, mas não foi possível criar o próximo vencimento: "+n.error.message);
+  }
+}
+async function desfazer(v){
+  if(v.transacao_id&&confirm("Remover também a despesa lançada nas contas?"))await sb.from("transacoes").delete().eq("id",v.transacao_id);
+  await sb.from("vencimentos").update({pago:false,pago_em:null,transacao_id:null}).eq("id",v.id);
+}
+$("#list").addEventListener("click",async e=>{
+  const d=e.target.dataset;
+  if(d.limpar){diaSel=null;draw();return}
+  const v=vs.find(x=>x.id===(d.pag||d.und||d.edt||d.del));if(!v)return;
+  if(d.edt){startEdit(v);return}
+  if(d.pag)await pagar(v);
+  else if(d.und)await desfazer(v);
+  else{
+    if(!confirm("Apagar «"+v.titulo+"»? "+(v.repete!=="nao"&&!v.pago?"Os próximos meses/anos deixam de ser criados.":"")))return;
+    await sb.from("vencimentos").delete().eq("id",v.id);
+  }
+  load();
+});
+
+/* ---------- Formulário ---------- */
+function startEdit(v){
+  editId=v.id;$("#fTitle").textContent="Editar vencimento";
+  $("#titulo").value=v.titulo;$("#valor").value=v.valor??"";$("#data").value=v.data_venc;$("#rep").value=v.repete;
+  $("#aviso").value=v.aviso_dias==null?"":String(v.aviso_dias);
+  if(v.categoria&&![...$("#cat").options].some(o=>o.value===v.categoria))$("#cat").add(new Option(v.categoria,v.categoria));
+  $("#cat").value=v.categoria||$("#cat").options[0].value;$("#conta").value=v.conta_id||"";
+  $("#save").textContent="Atualizar vencimento";$("#cancel").hidden=false;
+  window.scrollTo({top:0,behavior:"smooth"});$("#titulo").focus();
+}
+function stopEdit(){editId=null;$("#f").reset();$("#data").value=iso(new Date());$("#fTitle").textContent="Novo vencimento";$("#save").textContent="Adicionar vencimento";$("#cancel").hidden=true}
+$("#cancel").onclick=stopEdit;
+$("#f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const titulo=$("#titulo").value.trim(),data=$("#data").value,vr=$("#valor").value===""?null:num($("#valor").value);
+  if(!titulo||!data)return;
+  if(vr!==null&&vr<0){erro("O valor não pode ser negativo.");return}
+  const av=$("#aviso").value;
+  const row={titulo,valor:vr,data_venc:data,dia_mes:parse(data).getDate(),repete:$("#rep").value,aviso_dias:av===""?null:Number(av),avisado_em:null,categoria:$("#cat").value||null,conta_id:$("#conta").value||null};
+  $("#save").disabled=true;
+  const{error}=await(editId?sb.from("vencimentos").update(row).eq("id",editId):sb.from("vencimentos").insert(row));
+  $("#save").disabled=false;
+  if(error){erro("Não foi possível guardar: "+error.message);return}
+  erro(editId?"Vencimento atualizado.":"Vencimento adicionado.",true);
+  stopEdit();load();
+});
+</script>
+</body>
+</html>
