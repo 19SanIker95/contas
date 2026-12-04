@@ -190,7 +190,7 @@ sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$(
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias","etfs","etf_compras","faturas","tarefas"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){

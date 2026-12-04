@@ -114,9 +114,11 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
           <div><label for="tt">Para</label><select id="tt"></select></div>
           <div><label for="tv">Valor (€)</label><input id="tv" type="number" step="0.01" min="0.01" inputmode="decimal" required></div>
           <div><label for="td">Data</label><input id="td" type="date" required></div>
+          <label class="full" style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.9rem"><input type="checkbox" id="trRep" style="width:auto;min-height:0"> Repetir todos os meses, no dia da data escolhida</label>
           <button class="add" type="submit">Registar transferência</button>
         </form>
         <div id="trList" style="margin-top:8px"></div>
+        <div id="trRecList" style="margin-top:8px"></div>
       </details>
     </section>
     <section>
@@ -365,17 +367,27 @@ $("#trF").addEventListener("submit",async e=>{
   e.preventDefault();
   const o=$("#tf").value,d=$("#tt").value;
   if(o===d){alert("Escolhe duas contas diferentes.");return}
-  const{error}=await sb.from("transferencias").insert({origem:o,destino:d,valor:parseFloat($("#tv").value),data:$("#td").value});
+  const valor=parseFloat($("#tv").value),data=$("#td").value;
+  if(!(valor>0)||!data)return;
+  const repete=$("#trRep").checked;
+  const{error}=await(repete?sb.from("transferencias_recorrentes").insert({origem:o,destino:d,valor,dia:parse(data).getDate(),inicio:data}):sb.from("transferencias").insert({origem:o,destino:d,valor,data}));
   if(error){alert(error.message);return}
+  if(repete){await gerar();$("#trRep").checked=false}
   $("#tv").value="";await loadContas();drawTr();
 });
 async function drawTr(){
-  const{data}=await sb.from("transferencias").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(6);
-  $("#trList").innerHTML=(data||[]).length?'<p class="cmp">Transferências recentes</p>'+data.map(t=>`<div class="row"><span>${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}, ${esc(cn(t.origem))} → ${esc(cn(t.destino))}</span><span>${fmt(Number(t.valor))} <button class="sm" data-tdel="${t.id}">Apagar</button></span></div>`).join(""):"";
+  const[a,b]=await Promise.all([sb.from("transferencias").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(6),sb.from("transferencias_recorrentes").select("*").order("criado_em")]);
+  const data=a.data||[],rs=b.data||[];
+  $("#trList").innerHTML=data.length?'<p class="cmp">Transferências recentes</p>'+data.map(t=>`<div class="row"><span>${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}, ${esc(cn(t.origem))} → ${esc(cn(t.destino))}${t.recorrente_id?" <small>(recorrente)</small>":""}</span><span>${fmt(Number(t.valor))} <button class="sm" data-tdel="${t.id}">Apagar</button></span></div>`).join(""):"";
+  $("#trRecList").innerHTML=rs.length?'<p class="cmp">Transferências recorrentes (todos os meses)</p>'+rs.map(r=>`<div class="row"><span>Dia ${r.dia}, ${esc(cn(r.origem))} → ${esc(cn(r.destino))}</span><span>${fmt(Number(r.valor))} <button class="sm" data-trdel="${r.id}">Apagar</button></span></div>`).join(""):"";
 }
 $("#trList").addEventListener("click",async e=>{
   const id=e.target.dataset.tdel;if(!id||!confirm("Apagar esta transferência?"))return;
   await sb.from("transferencias").delete().eq("id",id);await loadContas();drawTr();
+});
+$("#trRecList").addEventListener("click",async e=>{
+  const id=e.target.dataset.trdel;if(!id||!confirm("Apagar esta transferência recorrente? As transferências já criadas ficam."))return;
+  await sb.from("transferencias_recorrentes").delete().eq("id",id);drawTr();
 });
 
 /* ---------- ETFs ---------- */
@@ -450,9 +462,9 @@ async function cotar(auto){
   const falhas=[];let n=0;
   for(const e of l){
     const q=data.cotacoes[e.simbolo];
-    if(!q||!(q.preco>0)){falhas.push(e.simbolo+": sem cotação");continue}
+    if(!q||!(q.preco>0)){falhas.push(e.simbolo+": "+((q&&q.erro)||"sem cotação"));continue}
     if(q.moeda!=="EUR"){falhas.push(`${e.simbolo}: cotado em ${q.moeda}, escolhe uma bolsa em EUR`);continue}
-    const r=await sb.from("etfs").update({preco_atual:q.preco,preco_em:new Date().toISOString()}).eq("id",e.id);
+    const r=await sb.from("etfs").update({preco_atual:q.preco,preco_em:new Date().toISOString(),simbolo:q.usado||e.simbolo}).eq("id",e.id);
     if(r.error)falhas.push(e.simbolo+": "+r.error.message);else n++;
   }
   await loadEtfs();
@@ -544,6 +556,23 @@ async function gerar(){
   }
   if(rows.length)await sb.from("transacoes").upsert(rows,{onConflict:"recorrente_id,data",ignoreDuplicates:true});
   for(const[id,u]of upd)await sb.from("recorrentes").update({ultima:u}).eq("id",id);
+  const{data:ts}=await sb.from("transferencias_recorrentes").select("*");
+  const trows=[],tupd=[];
+  for(const r of ts||[]){
+    let m=parse(r.ultima||r.inicio);
+    m=new Date(m.getFullYear(),m.getMonth()+(r.ultima?1:0),1);
+    let last=null;
+    for(;;m=new Date(m.getFullYear(),m.getMonth()+1,1)){
+      const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+      const d=iso(new Date(m.getFullYear(),m.getMonth(),Math.min(r.dia,dim)));
+      if(d>hoje)break;
+      last=iso(m);
+      if(d>=r.inicio)trows.push({recorrente_id:r.id,origem:r.origem,destino:r.destino,valor:r.valor,data:d});
+    }
+    if(last)tupd.push([r.id,last]);
+  }
+  if(trows.length)await sb.from("transferencias").upsert(trows,{onConflict:"recorrente_id,data",ignoreDuplicates:true});
+  for(const[id,u]of tupd)await sb.from("transferencias_recorrentes").update({ultima:u}).eq("id",id);
 }
 $("#recF").addEventListener("submit",async e=>{
   e.preventDefault();
