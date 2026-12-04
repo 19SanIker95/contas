@@ -111,6 +111,26 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="gestor.html"><b>Gestor de despesas e faturas</b><span>Faturas em PDF, categorias e alertas de subida de preço.</span></a>
     <a class="card" href="todo.html"><b>To Do List</b><span>Tarefas pendentes, prazos e prioridades.</span></a>
   </div>
+  <div style="margin-top:24px">
+    <h2>Resumo geral</h2>
+    <div class="sum">
+      <div><span>Património total</span><b id="rPat">…</b></div>
+      <div><span>Contas</span><b id="rCon">…</b></div>
+      <div><span>ETFs</span><b id="rEtf">…</b><span id="rEtfG"></span></div>
+    </div>
+    <p class="cmp" id="rNota"></p>
+    <h2 id="rMes" style="margin-top:18px"></h2>
+    <div class="sum">
+      <div><span>Receitas</span><b class="in" id="rIn">…</b></div>
+      <div><span>Despesas</span><b class="out" id="rOut">…</b></div>
+      <div><span>Saldo do mês</span><b id="rNet">…</b></div>
+    </div>
+    <div class="grid">
+      <section><h2>Tarefas</h2><div id="rTar"></div></section>
+      <section><h2>Alertas</h2><div id="rAl"></div></section>
+      <section class="wide"><h2>Contas e investimentos</h2><div id="rLista"></div></section>
+    </div>
+  </div>
   <section style="margin-top:20px">
     <h2>Cópia de segurança</h2>
     <p class="empty" id="bkInfo"></p>
@@ -195,7 +215,7 @@ $("#logout").onclick=async()=>{
 let recovering=false;
 async function enter(){
   $("#auth").hidden=true;$("#hub").hidden=false;
-  $("#who").textContent=user.email+" · ";$("#pass").value="";infoBk();
+  $("#who").textContent=user.email+" · ";$("#pass").value="";infoBk();resumo();
 }
 function onSession(session){
   const u=session?session.user:null;
@@ -207,6 +227,86 @@ function onSession(session){
 sb.auth.onAuthStateChange((ev,session)=>{if(ev==="PASSWORD_RECOVERY")recovering=true;setTimeout(()=>onSession(session),0)});
 sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$("#auth").hidden=false});
 
+
+/* ---------- Resumo geral ---------- */
+const fE=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const dI=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const hE=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pS=x=>(x>=0?"+":"−")+(Math.abs(x)*100).toFixed(1).replace(".",",")+" %";
+const dB=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{day:"numeric",month:"short"});
+const n2=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
+const gl=(x,pct)=>`${x>=0?"+":"−"}${fE(Math.abs(x))}${pct==null?"":" ("+pS(pct).replace(/^[+−]/,"")+")"}`;
+let rsSeq=0;
+async function resumo(){
+  const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
+  {const mt=now.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
+  const[a,t,c,e,cp,tf,f]=await Promise.all([
+    sb.from("saldos_contas").select("*").order("nome"),
+    sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
+    sb.from("categorias").select("nome,limite").eq("tipo","out"),
+    sb.from("etfs").select("*").order("nome"),
+    sb.from("etf_compras").select("etf_id,quantidade,preco,comissao"),
+    sb.from("tarefas").select("titulo,prazo,hora,prazo_em").eq("concluida",false),
+    sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura")
+  ]);
+  if(my!==rsSeq)return;
+
+  // contas
+  const contas=(a.data||[]).map(x=>({nome:x.nome,saldo:n2(x.saldo)})),totC=contas.reduce((n,x)=>n+x.saldo,0);
+  // ETFs
+  const ls=cp.data||[];let eVal=0,eCost=0,sem=0;
+  const etfs=(e.data||[]).map(x=>{
+    const q=ls.filter(l=>l.etf_id===x.id),un=q.reduce((n,l)=>n+n2(l.quantidade),0),cu=q.reduce((n,l)=>n+n2(l.quantidade)*n2(l.preco)+n2(l.comissao),0);
+    const p=x.preco_atual==null?null:Number(x.preco_atual),v=p==null?null:un*p;
+    if(v==null)sem++;else{eVal+=v;eCost+=cu}
+    return{nome:x.nome,v,cu};
+  });
+  const eGain=eVal-eCost;
+  $("#rCon").textContent=a.error?"—":fE(totC);
+  $("#rEtf").textContent=e.error?"—":fE(eVal);
+  $("#rEtfG").textContent=etfs.length&&eCost>0?gl(eGain,eGain/eCost):"";
+  $("#rEtfG").style.color=eGain>=0?"var(--in)":"var(--out)";
+  $("#rPat").textContent=fE(totC+eVal);
+  $("#rNota").textContent=sem?`${sem} ETF(s) sem preço atual não estão incluídos no valor dos ETFs.`:"";
+
+  // mês
+  const tr=t.data||[],inc=tr.filter(x=>x.tipo==="in").reduce((n,x)=>n+n2(x.valor),0),out=tr.filter(x=>x.tipo==="out").reduce((n,x)=>n+n2(x.valor),0),net=inc-out;
+  $("#rIn").textContent=fE(inc);$("#rOut").textContent=fE(out);
+  $("#rNet").textContent=fE(net);$("#rNet").className=net<0?"out":"in";
+
+  // tarefas
+  const pend=(tf.data||[]).map(x=>({...x,atraso:x.hora&&x.prazo_em?new Date(x.prazo_em)<now:!!(x.prazo&&x.prazo<hoje)}));
+  const nAtr=pend.filter(x=>x.atraso).length,nHoje=pend.filter(x=>!x.atraso&&x.prazo===hoje).length;
+  const prox=[...pend].sort((x,y)=>(x.prazo||"9999").localeCompare(y.prazo||"9999")).slice(0,5);
+  $("#rTar").innerHTML=tf.error?'<p class="empty">Não foi possível carregar as tarefas.</p>':
+    `<p class="cmp" style="margin:0 0 6px">${pend.length} pendente(s)${nAtr?`, <span class="out">${nAtr} em atraso</span>`:""}${nHoje?`, ${nHoje} para hoje`:""}.</p>`+
+    (prox.length?prox.map(x=>`<div class="row"><span>${hE(x.titulo)}</span><small class="${x.atraso?"out":""}">${x.prazo?dB(x.prazo)+(x.hora?" "+x.hora.slice(0,5):""):"sem data"}</small></div>`).join(""):'<p class="empty">Sem tarefas pendentes.</p>');
+
+  // alertas: orçamentos do mês e subidas de preço
+  const al=[],gasto={};
+  tr.filter(x=>x.tipo==="out").forEach(x=>gasto[x.categoria]=(gasto[x.categoria]||0)+n2(x.valor));
+  (c.data||[]).filter(x=>n2(x.limite)>0).forEach(x=>{const r=(gasto[x.nome]||0)/n2(x.limite);if(r>=0.8)al.push({r,html:`<div class="row"><span>Orçamento «${hE(x.nome)}»</span><small class="${r>=1?"out":""}">${fE(gasto[x.nome]||0)} de ${fE(n2(x.limite))}${r>=1?" (acima)":""}</small></div>`})});
+  al.sort((x,y)=>y.r-x.r);
+  const g={},lim=dI(new Date(y,m,now.getDate()-120)),sub=[];
+  (f.data||[]).forEach(r=>{const k=(r.fornecedor||"").toLowerCase()+"|"+r.tipo;(g[k]=g[k]||[]).push(r)});
+  Object.values(g).forEach(L=>{
+    if(L.length<2)return;const p=L[L.length-2],u=L[L.length-1];if(u.data_fatura<lim)return;
+    const pu=u.preco_unitario&&p.preco_unitario&&u.unidade===p.unidade?Number(u.preco_unitario)/Number(p.preco_unitario)-1:null;
+    const pt=u.total&&p.total?Number(u.total)/Number(p.total)-1:null;
+    if(pu!==null&&pu>=0.03)sub.push({d:u.data_fatura,f:u.fornecedor,t:`preço por ${u.unidade} ${pS(pu)}`});
+    else if(pu===null&&u.tipo==="telecomunicacoes"&&pt!==null&&pt>=0.03)sub.push({d:u.data_fatura,f:u.fornecedor,t:`total ${pS(pt)}`});
+  });
+  sub.sort((x,y)=>y.d.localeCompare(x.d));
+  const alH=al.map(x=>x.html).join("")+sub.slice(0,4).map(x=>`<div class="row"><span>Subida de preço: <b>${hE(x.f)}</b></span><small class="out">${hE(x.t)}</small></div>`).join("");
+  $("#rAl").innerHTML=alH||'<p class="empty">Sem alertas: orçamentos dentro dos limites e sem subidas de preço recentes.</p>';
+
+  // lista de contas e ETFs
+  $("#rLista").innerHTML=(contas.length||etfs.length)?
+    contas.map(x=>`<div class="row"><span>${hE(x.nome)}</span><b class="${x.saldo<0?"out":""}">${fE(x.saldo)}</b></div>`).join("")+
+    etfs.map(x=>`<div class="row"><span>${hE(x.nome)} <small>ETF</small></span><span>${x.v==null?"<small>sem preço atual</small>":`${fE(x.v)} <small style="color:var(${x.v-x.cu>=0?"--in":"--out"})">${gl(x.v-x.cu,x.cu?(x.v-x.cu)/x.cu:null)}</small>`}</span></div>`).join(""):
+    '<p class="empty">Ainda não há contas nem ETFs.</p>';
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&!$("#hub").hidden)resumo()});
 
 /* ---------- Lembrar sessão e email ---------- */
 try{
