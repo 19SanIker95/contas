@@ -151,6 +151,8 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <h2>Investimentos em ETFs</h2>
       <div id="etfList"></div>
       <p class="cmp" id="etfTot"></p>
+      <div class="filters" style="grid-template-columns:1fr;margin-top:14px"><select id="cfil" aria-label="Filtrar compras por ETF"></select></div>
+      <div id="cList"></div>
       <details open style="margin-top:10px">
         <summary class="link">Adicionar ETF ou registar compra</summary>
         <form id="etfF" style="margin-top:10px">
@@ -169,7 +171,6 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
           <button class="add" type="submit" id="cBtn">Registar compra</button>
           <button class="sm full" type="button" id="cCancel" hidden>Cancelar edição</button>
         </form>
-        <div id="cList" style="margin-top:8px"></div>
       </details>
     </section>
     <section>
@@ -391,8 +392,12 @@ async function loadEtfs(){
     return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
   const gl=val-cp;
   $("#etfTot").textContent=etfs.length?`Investido: ${fmt(inv)}. Valor atual: ${fmt(val)}${sem?" (sem os ETFs sem preço)":""}. Ganho/perda: ${gl>=0?"+":"−"}${fmt(Math.abs(gl))}.`:"";
-  const cv=cFiltro&&etfs.some(x=>x.id===cFiltro)?cFiltro:null,lc=cv?compras.filter(c=>c.etf_id===cv):compras.slice(0,8);
-  $("#cList").innerHTML=compras.length?`<p class="cmp">${cv?"Compras de "+esc(etfs.find(x=>x.id===cv).nome)+" ("+lc.length+")":"Compras recentes"}</p>`+lc.map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}</span><span><button class="sm" data-ced="${c.id}">Editar</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
+  if(cFiltro&&cFiltro!=="all"&&!etfs.some(x=>x.id===cFiltro))cFiltro=null;
+  $("#cfil").innerHTML='<option value="">Compras recentes (últimas 8)</option><option value="all">Todas as compras</option>'+etfs.map(e=>`<option value="${e.id}">Só ${esc(e.nome)}</option>`).join("");
+  $("#cfil").value=cFiltro||"";
+  const lc=cFiltro==="all"?compras:cFiltro?compras.filter(c=>c.etf_id===cFiltro):compras.slice(0,8);
+  const tl=cFiltro==="all"?"Todas as compras":cFiltro?"Compras de "+esc(etfs.find(x=>x.id===cFiltro).nome):"Compras recentes";
+  $("#cList").innerHTML=compras.length?`<p class="cmp">${tl} (${lc.length})</p>`+lc.map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}</span><span><button class="sm" data-ced="${c.id}">Editar</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
 }
 $("#etfList").addEventListener("click",async e=>{
   const d=e.target.dataset,x=etfs.find(y=>y.id===(d.epr||d.edel||d.etp||d.eed||d.ecp));if(!x)return;
@@ -449,6 +454,7 @@ function startCompraEd(id){
 }
 function stopCompraEd(){compraEd=null;$("#cq").value="";$("#cp").value="";$("#cc").value="0";$("#cBtn").textContent="Registar compra";$("#cCancel").hidden=true}
 $("#cCancel").onclick=stopCompraEd;
+$("#cfil").onchange=e=>{cFiltro=e.target.value||null;loadEtfs()};
 
 /* ---------- Categorias e orçamentos ---------- */
 async function loadCats(){
