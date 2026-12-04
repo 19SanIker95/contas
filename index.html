@@ -89,8 +89,10 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
   <div class="authbox">
     <h1 id="authTitle">Entrar nas minhas contas</h1>
     <form id="authForm" style="margin-top:14px">
-      <div><label for="email">Email</label><input id="email" type="email" autocomplete="email" required></div>
-      <div><label for="pass">Palavra-passe</label><input id="pass" type="password" minlength="6" autocomplete="current-password" required></div>
+      <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
+      <div><label for="pass">Palavra-passe</label><input id="pass" name="password" type="password" minlength="6" autocomplete="current-password" required></div>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.9rem"><input type="checkbox" id="mSes" style="width:auto;min-height:0"> Manter sessão iniciada neste dispositivo</label>
+      <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.9rem"><input type="checkbox" id="mMail" style="width:auto;min-height:0"> Lembrar o meu email</label>
       <button class="add" type="submit" id="authBtn">Entrar</button>
     </form>
     <p class="msg" id="authMsg" role="status"></p><p class="switch" id="forgotP"><button class="link" id="forgot" type="button">Esqueci a palavra-passe</button></p>
@@ -126,7 +128,16 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key);
+const AUTH_STORE=(()=>{
+  // Sessão no armazenamento permanente (lembrar) ou só até fechar o separador (não lembrar).
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
 const say=(el,txt,cls)=>{el.textContent=txt||"";el.className="msg"+(cls?" "+cls:"")};
 let user=null,mode="login";
 
@@ -154,6 +165,10 @@ $("#switchBtn").onclick=()=>setMode(mode==="login"?"signup":"login");
 $("#authForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const email=$("#email").value.trim(),password=$("#pass").value;
+  if(mode!=="recover"){try{
+    localStorage.setItem("lembrar_sessao",$("#mSes").checked?"1":"0");
+    if($("#mMail").checked)localStorage.setItem("email_lembrado",email);else localStorage.removeItem("email_lembrado");
+  }catch(_){}}
   $("#authBtn").disabled=true;say($("#authMsg"),"A processar…");
   try{
     if(mode==="recover"){const{error}=await sb.auth.updateUser({password});if(error)throw error;recovering=false;enter()}else if(mode==="login"){
@@ -187,6 +202,13 @@ function onSession(session){
 sb.auth.onAuthStateChange((ev,session)=>{if(ev==="PASSWORD_RECOVERY")recovering=true;setTimeout(()=>onSession(session),0)});
 sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$("#auth").hidden=false});
 
+
+/* ---------- Lembrar sessão e email ---------- */
+try{
+  $("#mSes").checked=localStorage.getItem("lembrar_sessao")!=="0";
+  const em=localStorage.getItem("email_lembrado");
+  if(em){$("#email").value=em;$("#mMail").checked=true}
+}catch(_){$("#mSes").checked=true}
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
