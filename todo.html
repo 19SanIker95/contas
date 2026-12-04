@@ -99,7 +99,10 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
       <div class="full"><label for="desc">Descrição (opcional)</label><textarea id="desc" rows="2" maxlength="2000"></textarea></div>
       <div class="full"><label for="itens">Checklist (opcional, um item por linha)</label><textarea id="itens" rows="4" placeholder="Leite&#10;Pão&#10;Ovos"></textarea></div>
       <div><label for="prazo">Data limite (opcional)</label><input id="prazo" type="date"></div>
+      <div><label for="hora">Hora (opcional)</label><input id="hora" type="time"></div>
       <div><label for="pri">Prioridade</label><select id="pri"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baixa">Baixa</option></select></div>
+      <div><label for="aviso">Avisar</label><select id="aviso"><option value="">Sem aviso</option><option value="0">À hora do prazo</option><option value="15">15 minutos antes</option><option value="60">1 hora antes</option><option value="180">3 horas antes</option><option value="1440">1 dia antes</option></select></div>
+      <p class="full" style="margin:0;font-size:.8rem;color:var(--mute)">Se não indicares a hora, o aviso conta a partir das 09:00 do dia limite.</p>
       <button class="add" type="submit" id="save">Adicionar tarefa</button>
       <button class="sm full" type="button" id="cancel" hidden>Cancelar edição</button>
     </form>
@@ -109,6 +112,19 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
     <div class="tabs" role="tablist" id="tabs"></div>
     <div id="list" style="margin-top:12px"></div>
     <button class="sm" id="clear" type="button" hidden style="margin-top:10px">Apagar concluídas</button>
+  </section>
+  <section style="margin-top:16px">
+    <details>
+      <summary class="link">Definições de alertas (email e telemóvel)</summary>
+      <div style="margin-top:12px;display:grid;gap:10px">
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.95rem"><input type="checkbox" id="aCe"> Receber alertas por email</label>
+        <div><label for="aEmail">Email de destino</label><input id="aEmail" type="email"></div>
+        <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.95rem"><input type="checkbox" id="aCp"> Receber alertas no telemóvel (app ntfy)</label>
+        <div><label for="aTopic">Nome do canal ntfy (funciona como palavra-passe)</label><input id="aTopic" maxlength="64" autocomplete="off"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="sm" id="aGen" type="button">Gerar nome aleatório</button> <button class="add" id="aSave" type="button" style="width:auto;padding:9px 14px">Guardar</button> <button class="sm" id="aTest" type="button">Enviar alerta de teste</button></div>
+        <p class="msg" id="aMsg" role="status"></p>
+      </div>
+    </details>
   </section>
 </div>
 </main>
@@ -134,7 +150,7 @@ $("#logout").onclick=()=>sb.auth.signOut();
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
 sb.auth.getSession().then(({data})=>{
   if(!data.session){location.href="index.html";return}
-  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;load();
+  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;load();cfgLoad();
 });
 
 /* ---------- Tarefas ---------- */
@@ -150,8 +166,10 @@ function draw(){
   const v=filtro==="pend"?pend:filtro==="fim"?fim:[...pend,...fim],h=iso(new Date());
   $("#clear").hidden=!fim.length;
   $("#list").innerHTML=v.length?v.map(t=>{
-    const atraso=!t.concluida&&t.prazo&&t.prazo<h,hojeT=!t.concluida&&t.prazo===h;
-    const meta=[t.prazo?(atraso?`<span class="out">${D(t.prazo)} (em atraso)</span>`:hojeT?"<b>Hoje</b>":D(t.prazo)):"",t.prioridade==="normal"?"":PN[t.prioridade]].filter(Boolean).join(", ");
+    const hr=t.hora?t.hora.slice(0,5):"",atraso=!t.concluida&&t.prazo&&(t.hora?new Date(t.prazo_em)<new Date():t.prazo<h),hojeT=!t.concluida&&t.prazo===h;
+    const dl=t.prazo?D(t.prazo)+(hr?" às "+hr:""):"";
+    const av=t.aviso_min==null||t.concluida?"":t.avisado_em?"aviso enviado":"aviso agendado";
+    const meta=[t.prazo?(atraso?`<span class="out">${dl} (em atraso)</span>`:hojeT?`<b>Hoje${hr?" às "+hr:""}</b>`:dl):"",t.prioridade==="normal"?"":PN[t.prioridade],av].filter(Boolean).join(", ");
     const its=t.itens||[],nok=its.filter(i=>i.ok).length,op=estado.has(t.id)?estado.get(t.id):!t.concluida;
     const det=t.descricao?`<span style="display:block;white-space:pre-wrap;font-size:.9rem;color:var(--mute);margin-top:4px">${esc(t.descricao)}</span>`:"";
     const chk=its.length?`<details data-det="${t.id}" ${op?"open":""} style="margin-top:6px"><summary style="cursor:pointer;font-size:.85rem;color:var(--mute)">Checklist ${nok}/${its.length}</summary>${its.map((i,n)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-it="${t.id}:${n}" ${i.ok?"checked":""}><span class="${i.ok?"fim":""}">${esc(i.t)}</span></label>`).join("")}</details>`:"";
@@ -180,7 +198,7 @@ $("#list").addEventListener("click",async e=>{
   await sb.from("tarefas").delete().eq("id",t.id);load();
 });
 function startEdit(t){
-  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#pri").value=t.prioridade;$("#desc").value=t.descricao||"";$("#itens").value=(t.itens||[]).map(i=>i.t).join("\n");
+  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#hora").value=t.hora?t.hora.slice(0,5):"";$("#aviso").value=t.aviso_min==null?"":String(t.aviso_min);$("#pri").value=t.prioridade;$("#desc").value=t.descricao||"";$("#itens").value=(t.itens||[]).map(i=>i.t).join("\n");
   $("#save").textContent="Atualizar tarefa";$("#cancel").hidden=false;$("#titulo").focus();
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -188,8 +206,11 @@ function stopEdit(){editId=null;$("#f").reset();$("#save").textContent="Adiciona
 $("#cancel").onclick=stopEdit;
 $("#f").addEventListener("submit",async e=>{
   e.preventDefault();
+  const hora=$("#hora").value,pz=$("#prazo").value,aviso=$("#aviso").value;
+  if((hora||aviso!=="")&&!pz){erro("Para usar hora ou aviso, indica também a data limite.");return}
+  const em=pz?new Date(pz+"T"+(hora||"09:00")).toISOString():null,avisoMin=aviso===""?null:Number(aviso);
   const ant=editId?(tar.find(x=>x.id===editId)||{}).itens:[];
-  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value,descricao:$("#desc").value.trim()||null,itens:parseItens($("#itens").value,ant)};
+  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value,descricao:$("#desc").value.trim()||null,itens:parseItens($("#itens").value,ant),hora:hora||null,prazo_em:em,aviso_min:avisoMin,avisado_em:null};
   if(!row.titulo)return;
   $("#save").disabled=true;
   const{error}=await(editId?sb.from("tarefas").update(row).eq("id",editId):sb.from("tarefas").insert(row));
@@ -200,6 +221,30 @@ $("#f").addEventListener("submit",async e=>{
 $("#clear").onclick=async()=>{
   if(!confirm("Apagar todas as tarefas concluídas?"))return;
   await sb.from("tarefas").delete().eq("concluida",true);load();
+};
+
+/* ---------- Alertas ---------- */
+const am=(t,c)=>{$("#aMsg").textContent=t||"";$("#aMsg").className="msg"+(c?" "+c:"")};
+async function cfgLoad(){
+  const{data}=await sb.from("alertas_config").select("*").maybeSingle(),c=data||{};
+  $("#aEmail").value=c.email||user.email;$("#aCe").checked=!!c.canal_email;
+  $("#aTopic").value=c.ntfy_topic||"";$("#aCp").checked=!!c.canal_push;
+}
+$("#aGen").onclick=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);$("#aTopic").value="todo-"+[...a].map(b=>b.toString(36).padStart(2,"0")).join("")};
+async function cfgSave(){
+  const row={user_id:user.id,email:$("#aEmail").value.trim()||null,canal_email:$("#aCe").checked,ntfy_topic:$("#aTopic").value.trim()||null,canal_push:$("#aCp").checked};
+  if(row.ntfy_topic&&!/^[A-Za-z0-9_-]{8,64}$/.test(row.ntfy_topic)){am("O nome do canal só pode ter letras, números, _ e -, entre 8 e 64 caracteres.","err");return false}
+  if(row.canal_push&&!row.ntfy_topic){am("Indica o nome do canal ntfy.","err");return false}
+  if(row.canal_email&&!row.email){am("Indica o email de destino.","err");return false}
+  const{error}=await sb.from("alertas_config").upsert(row,{onConflict:"user_id"});
+  if(error){am("Não foi possível guardar: "+error.message,"err");return false}
+  am("Definições guardadas.","ok");return true;
+}
+$("#aSave").onclick=cfgSave;
+$("#aTest").onclick=async()=>{
+  if(!await cfgSave())return;
+  const{error}=await sb.rpc("teste_alerta");
+  am(error?"Não foi possível enviar o teste: "+error.message:"Teste enviado. Pode demorar alguns segundos a chegar.",error?"err":"ok");
 };
 </script>
 </body>
