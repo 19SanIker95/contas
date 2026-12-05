@@ -92,7 +92,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
   <div class="top">
     <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
     <h1>Gestor de despesas e faturas</h1>
-    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <section>
     <h2>Alertas de preço</h2>
@@ -119,6 +119,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
   </section>
 </div>
 </main>
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -133,11 +134,11 @@ const AUTH_STORE=(()=>{
   };
 })();
 const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
-const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
-const fp=n=>Number(n).toLocaleString("pt-PT",{maximumFractionDigits:5});
+const fmt=n=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{style:"currency",currency:"EUR"}).format(n);
+const fp=n=>Number(n).toLocaleString((window.LOCALE||"pt-PT"),{maximumFractionDigits:5});
 const pc=x=>(x>=0?"+":"−")+(Math.abs(x)*100).toFixed(1).replace(".",",")+" %";
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const D=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"});
+const D=s=>new Date(s+"T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",year:"numeric"});
 const hoje=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const num=v=>{const n=typeof v==="number"?v:parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
 const dt=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:null;
@@ -192,7 +193,7 @@ function draw(){
   $("#alerts").innerHTML=al.length?al.map(f=>`<div class="row"><span><b class="out">${esc(f.fornecedor)}</b> <small>${D(f.data_fatura)}</small><span style="display:block">${esc(f.alerta)}</span></span></div>`).join(""):'<p class="empty">Sem subidas de preço detetadas. Os alertas aparecem quando há pelo menos duas faturas do mesmo fornecedor.</p>';
 
   const ms=[...new Set(fat.map(f=>(f.data_fatura||"").slice(0,7)).filter(Boolean))].sort().reverse(),cur=$("#mes").value;
-  $("#mes").innerHTML='<option value="">Todos os meses</option>'+ms.map(m=>`<option value="${m}">${new Date(m+"-01T00:00:00").toLocaleDateString("pt-PT",{month:"long",year:"numeric"})}</option>`).join("");
+  $("#mes").innerHTML='<option value="">Todos os meses</option>'+ms.map(m=>`<option value="${m}">${new Date(m+"-01T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"})}</option>`).join("");
   $("#mes").value=ms.includes(cur)?cur:"";
   const sel=fat.filter(f=>f.total&&(!$("#mes").value||(f.data_fatura||"").startsWith($("#mes").value))),by={};
   sel.forEach(f=>{const c=f.categoria||MAPA[f.tipo]||"Outros";by[c]=(by[c]||0)+f.total});

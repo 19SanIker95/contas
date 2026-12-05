@@ -95,6 +95,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 <!-- Entrar / criar conta -->
 <div id="auth" hidden>
   <div class="authbox">
+    <div style="text-align:right"><button data-idioma-btn type="button"></button></div>
     <h1 id="authTitle">Entrar nas minhas contas</h1>
     <form id="authForm" style="margin-top:14px">
       <div><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="username" required></div>
@@ -113,7 +114,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 <div id="hub" hidden>
   <div class="top">
     <h1>Menu</h1>
-    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <div class="cards">
     <a class="card" href="contas.html"><b>As minhas contas</b><span>Receitas, despesas, contas, orçamentos e ETFs.</span></a>
@@ -175,6 +176,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 </div>
 
 </main>
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -274,17 +276,17 @@ sb.auth.getSession().then(({data})=>{onSession(data.session);if(!data.session)$(
 
 
 /* ---------- Resumo geral ---------- */
-const fE=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const fE=n=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{style:"currency",currency:"EUR"}).format(n);
 const dI=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const hE=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const pS=x=>(x>=0?"+":"−")+(Math.abs(x)*100).toFixed(1).replace(".",",")+" %";
-const dB=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{day:"numeric",month:"short"});
+const dB=s=>new Date(s+"T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short"});
 const n2=v=>{const n=Number(v);return Number.isFinite(n)?n:0};
 const gl=(x,pct)=>`${x>=0?"+":"−"}${fE(Math.abs(x))}${pct==null?"":" ("+pS(pct).replace(/^[+−]/,"")+")"}`;
 let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
-  {const mt=now.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
+  {const mt=now.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
   const[a,t,c,e,cp,tf,f,vn,mt,mm]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
@@ -334,7 +336,7 @@ async function resumo(){
   // alertas: orçamentos do mês e subidas de preço
   const al=[],gasto={};
   tr.filter(x=>x.tipo==="out").forEach(x=>gasto[x.categoria]=(gasto[x.categoria]||0)+n2(x.valor));
-  (c.data||[]).filter(x=>n2(x.limite)>0).forEach(x=>{const r=(gasto[x.nome]||0)/n2(x.limite);if(r>=0.8)al.push({r,html:`<div class="row"><span>Orçamento «${hE(x.nome)}»</span><small class="${r>=1?"out":""}">${fE(gasto[x.nome]||0)} de ${fE(n2(x.limite))}${r>=1?" (acima)":""}</small></div>`})});
+  (c.data||[]).filter(x=>n2(x.limite)>0).forEach(x=>{const r=(gasto[x.nome]||0)/n2(x.limite);if(r>=0.8)al.push({r,html:`<div class="row"><span>Orçamento «${hE(x.nome)}»</span><small class="${r>=1?"out":""}">${fE(gasto[x.nome]||0)} ${window.t("de")} ${fE(n2(x.limite))}${r>=1?" ("+window.t("acima")+")":""}</small></div>`})});
   al.sort((x,y)=>y.r-x.r);
   const g={},lim=dI(new Date(y,m,now.getDate()-120)),sub=[];
   (f.data||[]).forEach(r=>{const k=(r.fornecedor||"").toLowerCase()+"|"+r.tipo;(g[k]=g[k]||[]).push(r)});
@@ -359,7 +361,7 @@ async function resumo(){
   // metas
   const MG=mm.data||[];
   $("#rMet").innerHTML=mt.error?'<p class="empty">Ainda não há dados de metas (corre o setup-v14.sql).</p>':
-    (mt.data||[]).length?(mt.data||[]).slice(0,4).map(x=>{const g=MG.filter(r=>r.meta_id===x.id).reduce((n,r)=>n+n2(r.valor),0),o=n2(x.objetivo),p=Math.max(0,Math.min(1,g/o));return `<div style="margin:6px 0"><div class="row" style="border:0;padding:0"><span>${hE(x.nome)}</span><small>${fE(g)} de ${fE(o)} · ${Math.round(p*100)} %</small></div><div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Ainda não tens metas de poupança.</p>';
+    (mt.data||[]).length?(mt.data||[]).slice(0,4).map(x=>{const g=MG.filter(r=>r.meta_id===x.id).reduce((n,r)=>n+n2(r.valor),0),o=n2(x.objetivo),p=Math.max(0,Math.min(1,g/o));return `<div style="margin:6px 0"><div class="row" style="border:0;padding:0"><span>${hE(x.nome)}</span><small>${fE(g)} ${window.t("de")} ${fE(o)} · ${Math.round(p*100)} %</small></div><div class="bar"><i style="width:${(p*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Ainda não tens metas de poupança.</p>';
 
   // histórico
   if(!a.error&&!e.error&&!cp.error)historico(my,totC,eSnap,hoje,a.data||[],e.data||[]);
@@ -410,9 +412,9 @@ function drawG(){
   let est=[],real=[],lines="";
   L.forEach((p,i)=>{if(p.est){est.push(p)}else{if(!real.length&&est.length){est.push(p);lines+=seg(est,true);est=[]}real.push(p)}});
   if(est.length)lines+=seg(est,true);lines+=seg(real,false);
-  const fk=n=>new Intl.NumberFormat("pt-PT",{maximumFractionDigits:0}).format(n)+" €";
+  const fk=n=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{maximumFractionDigits:0}).format(n)+" €";
   const ticks=[0,1,2,3].map(i=>{const v=mn+(mx-mn)*i/3,y=Y(v);return `<line class="ax" x1="${pl}" x2="${W-pr}" y1="${y}" y2="${y}"/><text x="${pl-6}" y="${y+4}" text-anchor="end">${fk(v)}</text>`}).join("");
-  const fd=d=>new Date(d+"T00:00:00").toLocaleDateString("pt-PT",{month:"short",year:"2-digit"});
+  const fd=d=>new Date(d+"T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{month:"short",year:"2-digit"});
   const last=L[L.length-1];
   el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Evolução do património de ${fd(L[0].d)} a ${fd(last.d)}">${ticks}${lines}<circle cx="${X(last.d)}" cy="${Y(last.v)}" r="4" fill="var(--in)"/><text x="${pl}" y="${H-6}">${fd(L[0].d)}</text><text x="${W-pr}" y="${H-6}" text-anchor="end">${fd(last.d)}</text></svg>`;
   const dv=last.v-L[0].v,pc=L[0].v?dv/Math.abs(L[0].v):null;
@@ -439,15 +441,15 @@ try{
     let t=String(v);if(/^[=+\-@\t\r]/.test(t))t="'"+t;           // evita fórmulas injetadas no Excel
     return /[";\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
   };
-  const csv=(cab,L)=>"\uFEFF"+[cab.map(c=>c[0]).map(cel).join(";"),...L.map(r=>cab.map(c=>cel(r[c[1]])).join(";"))].join("\r\n");
+  const csv=(cab,L)=>"\uFEFF"+[cab.map(c=>window.t(c[0])).map(cel).join(";"),...L.map(r=>cab.map(c=>cel(r[c[1]])).join(";"))].join("\r\n");
   const nm=async(t)=>Object.fromEntries((await fetchAll(()=>sb.from(t).select("id,nome"))).map(x=>[x.id,x.nome]));
   const num=r=>{["valor","quantidade","preco","comissao","total","preco_unitario"].forEach(k=>{if(r[k]!=null&&r[k]!=="")r[k]=Number(r[k])});return r};
   const DS={
-    transacoes:{col:"data",t:"transacoes",f:"transacoes",pre:async L=>{const c=await nm("contas");L.forEach(r=>{r.conta=c[r.conta_id]||"";r.tipo=r.tipo==="in"?"Receita":"Despesa"})},
+    transacoes:{col:"data",t:"transacoes",f:"transacoes",pre:async L=>{const c=await nm("contas");L.forEach(r=>{r.conta=c[r.conta_id]||"";r.tipo=window.t(r.tipo==="in"?"Receita":"Despesa")})},
       cab:[["Data","data"],["Tipo","tipo"],["Descrição","descricao"],["Categoria","categoria"],["Valor (€)","valor"],["Conta","conta"]]},
     compras:{col:"data",t:"etf_compras",f:"compras_etfs",pre:async L=>{const c=await nm("etfs");L.forEach(r=>{r.etf=c[r.etf_id]||"";r.total=Number(r.quantidade)*Number(r.preco)+Number(r.comissao||0)})},
       cab:[["Data","data"],["ETF","etf"],["Quantidade","quantidade"],["Preço (€)","preco"],["Comissão (€)","comissao"],["Total (€)","total"]]},
-    vencimentos:{col:"data_venc",t:"vencimentos",f:"contas_a_pagar",pre:async L=>{L.forEach(r=>{r.estado=r.pago?"Pago":"Por pagar"})},
+    vencimentos:{col:"data_venc",t:"vencimentos",f:"contas_a_pagar",pre:async L=>{L.forEach(r=>{r.estado=window.t(r.pago?"Pago":"Por pagar")})},
       cab:[["Vencimento","data_venc"],["Descrição","titulo"],["Valor (€)","valor"],["Repete","repete"],["Categoria","categoria"],["Estado","estado"],["Pago em","pago_em"]]},
     faturas:{col:"data_fatura",t:"faturas",f:"faturas",pre:async()=>{},
       cab:[["Data","data_fatura"],["Fornecedor","fornecedor"],["Tipo","tipo"],["Total (€)","total"],["Preço unitário","preco_unitario"],["Unidade","unidade"]]},

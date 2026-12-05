@@ -88,7 +88,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
   <div class="top">
     <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
     <h1>As minhas contas</h1>
-    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <div class="tabs" role="tablist" id="tabs"></div>
   <div class="nav">
@@ -209,6 +209,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 
 </main>
 
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -228,7 +229,7 @@ const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY,{auth:{storage:AUT
 
 const CATS={out:["Alimentação","Casa","Transportes","Saúde","Lazer","Subscrições","Outros"],in:["Salário","Extra","Outras receitas"]};
 const PER=[["day","Dia"],["week","Semana"],["month","Mês"],["year","Ano"]];
-const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const fmt=n=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{style:"currency",currency:"EUR"}).format(n);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -269,7 +270,7 @@ function moved(dir){
   return iso(n);
 }
 function label(s,e){
-  const L=(d,o)=>d.toLocaleDateString("pt-PT",o);
+  const L=(d,o)=>d.toLocaleDateString((window.LOCALE||"pt-PT"),o);
   if(period==="day")return L(s,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
   if(period==="week")return L(s,{day:"numeric",month:"short"})+" – "+L(e,{day:"numeric",month:"short",year:"numeric"});
   if(period==="month")return L(s,{month:"long",year:"numeric"});
@@ -303,14 +304,14 @@ async function render(){
   cats.out.forEach(c=>{if(c.limite&&f)lim[c.nome]=Number(c.limite)*f});
   const names=[...new Set([...Object.keys(byCat),...Object.keys(lim)])].sort((a,b)=>(byCat[b]||0)-(byCat[a]||0));
   $("#cats").innerHTML=names.length?names.map(n=>{const v=byCat[n]||0,L=lim[n],r=L?v/L:v/out,k=!L?"":r>=1?"":r>=.8?"w":"g";
-    return `<div class="cat"><div class="t"><span>${esc(n)}</span><span>${fmt(v)}${L?" de "+fmt(L)+(r>=1?" (acima do limite)":r>=.8?" (perto do limite)":""):""}</span></div><div class="r"><i class="${k}" style="width:${Math.min(100,r*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Sem despesas neste período.</p>';
+    return `<div class="cat"><div class="t"><span>${esc(n)}</span><span>${fmt(v)}${L?" "+window.t("de")+" "+fmt(L)+(r>=1?" ("+window.t("acima do limite")+")":r>=.8?" ("+window.t("perto do limite")+")":""):""}</span></div><div class="r"><i class="${k}" style="width:${Math.min(100,r*100).toFixed(1)}%"></i></div></div>`}).join(""):'<p class="empty">Sem despesas neste período.</p>';
 
   const tb=$("#trendBox");
   if(period==="day"){tb.hidden=true}else{
     tb.hidden=false;
     const keys=[];
-    if(period==="year"){for(let i=0;i<12;i++)keys.push([`${s.getFullYear()}-${String(i+1).padStart(2,"0")}`,new Date(s.getFullYear(),i,1).toLocaleDateString("pt-PT",{month:"short"}).slice(0,3)])}
-    else{for(let d=new Date(s);d<=e;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){keys.push([iso(d),period==="week"?d.toLocaleDateString("pt-PT",{weekday:"short"}).slice(0,3):String(d.getDate())])}}
+    if(period==="year"){for(let i=0;i<12;i++)keys.push([`${s.getFullYear()}-${String(i+1).padStart(2,"0")}`,new Date(s.getFullYear(),i,1).toLocaleDateString((window.LOCALE||"pt-PT"),{month:"short"}).slice(0,3)])}
+    else{for(let d=new Date(s);d<=e;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)){keys.push([iso(d),period==="week"?d.toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"short"}).slice(0,3):String(d.getDate())])}}
     const agg={};
     items.forEach(t=>{const k=period==="year"?t.data.slice(0,7):t.data;(agg[k]=agg[k]||{in:0,out:0})[t.tipo]+=t.valor});
     const mx=Math.max(1,...Object.values(agg).map(v=>Math.max(v.in,v.out)));
@@ -332,7 +333,7 @@ $("#rt").onchange=fillRc;
 
 function drawList(){
   const q=fText.toLowerCase(),v=items.filter(t=>(!fCat||t.categoria===fCat)&&(!q||t.descricao.toLowerCase().includes(q)));
-  $("#list").innerHTML=v.length?v.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}${contas.length>1?", "+esc(cn(t.conta_id)):""}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><span><button data-edit="${t.id}" aria-label="Editar registo">✎</button><button data-del="${t.id}" aria-label="Apagar registo">×</button></span></li>`).join(""):`<p class="empty">${items.length?"Nenhum registo corresponde ao filtro.":"Ainda não há registos. Adiciona o primeiro no formulário."}</p>`;
+  $("#list").innerHTML=v.length?v.map(t=>`<li><span class="d">${parse(t.data).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short"})}</span><span>${esc(t.descricao)}<small>${esc(t.categoria)}${contas.length>1?", "+esc(cn(t.conta_id)):""}</small></span><b class="${t.tipo}">${t.tipo==="in"?"+":"−"}${fmt(t.valor)}</b><span><button data-edit="${t.id}" aria-label="Editar registo">✎</button><button data-del="${t.id}" aria-label="Apagar registo">×</button></span></li>`).join(""):`<p class="empty">${items.length?"Nenhum registo corresponde ao filtro.":"Ainda não há registos. Adiciona o primeiro no formulário."}</p>`;
 }
 $("#ftext").oninput=e=>{fText=e.target.value;drawList()};
 $("#fcat").onchange=e=>{fCat=e.target.value;drawList()};
@@ -397,7 +398,7 @@ $("#trF").addEventListener("submit",async e=>{
 async function drawTr(){
   const[a,b]=await Promise.all([sb.from("transferencias").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}).limit(6),sb.from("transferencias_recorrentes").select("*").order("criado_em")]);
   const data=a.data||[],rs=b.data||[];
-  $("#trList").innerHTML=data.length?'<p class="cmp">Transferências recentes</p>'+data.map(t=>`<div class="row"><span>${parse(t.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short"})}, ${esc(cn(t.origem))} → ${esc(cn(t.destino))}${t.recorrente_id?" <small>(recorrente)</small>":""}</span><span>${fmt(Number(t.valor))} <button class="sm" data-tdel="${t.id}">Apagar</button></span></div>`).join(""):"";
+  $("#trList").innerHTML=data.length?'<p class="cmp">Transferências recentes</p>'+data.map(t=>`<div class="row"><span>${parse(t.data).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short"})}, ${esc(cn(t.origem))} → ${esc(cn(t.destino))}${t.recorrente_id?" <small>(recorrente)</small>":""}</span><span>${fmt(Number(t.valor))} <button class="sm" data-tdel="${t.id}">Apagar</button></span></div>`).join(""):"";
   $("#trRecList").innerHTML=rs.length?'<p class="cmp">Transferências recorrentes (todos os meses)</p>'+rs.map(r=>`<div class="row"><span>Dia ${r.dia}, ${esc(cn(r.origem))} → ${esc(cn(r.destino))}</span><span>${fmt(Number(r.valor))} <button class="sm" data-trdel="${r.id}">Apagar</button></span></div>`).join(""):"";
 }
 $("#trList").addEventListener("click",async e=>{
@@ -411,7 +412,7 @@ $("#trRecList").addEventListener("click",async e=>{
 
 /* ---------- ETFs ---------- */
 let etfs=[],compras=[],cFiltro=null,etfEd=null,compraEd=null;
-const fq=q=>new Intl.NumberFormat("pt-PT",{maximumFractionDigits:6}).format(q);
+const fq=q=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{maximumFractionDigits:6}).format(q);
 async function loadEtfs(){
   const[a,b]=await Promise.all([sb.from("etfs").select("*").order("nome"),sb.from("etf_compras").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false})]);
   etfs=a.data||[];compras=b.data||[];
@@ -422,7 +423,7 @@ async function loadEtfs(){
     const p=e.preco_atual==null?null:Number(e.preco_atual),v=p==null?null:q*p,pl=v==null?null:v-cu;
     inv+=cu;if(v==null)sem=true;else{val+=v;cp+=cu}
     const res=v==null?"<small>sem preço atual</small>":`${fmt(v)} <span class="${pl>=0?"in":"out"}">${pl>=0?"+":"−"}${fmt(Math.abs(pl))} (${cu?(pl/cu*100).toFixed(1).replace(".",","):"0"} %)</span>`;
-    return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}${e.simbolo?", "+esc(e.simbolo)+(e.preco_em?", preço de "+new Date(e.preco_em).toLocaleString("pt-PT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""):""}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
+    return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}${e.simbolo?", "+esc(e.simbolo)+(e.preco_em?", preço de "+new Date(e.preco_em).toLocaleString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""):""}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
   const gl=val-cp;
   $("#etfTot").textContent=etfs.length?`Investido: ${fmt(inv)}. Valor atual: ${fmt(val)}${sem?" (sem os ETFs sem preço)":""}. Ganho/perda: ${gl>=0?"+":"−"}${fmt(Math.abs(gl))}.`:"";
   if(cFiltro&&cFiltro!=="all"&&!etfs.some(x=>x.id===cFiltro))cFiltro=null;
@@ -430,7 +431,7 @@ async function loadEtfs(){
   $("#cfil").value=cFiltro||"";
   const lc=cFiltro==="all"?compras:cFiltro?compras.filter(c=>c.etf_id===cFiltro):compras.slice(0,8);
   const tl=cFiltro==="all"?"Todas as compras":cFiltro?"Compras de "+esc(etfs.find(x=>x.id===cFiltro).nome):"Compras recentes";
-  $("#cList").innerHTML=compras.length?`<p class="cmp">${tl} (${lc.length})</p>`+lc.map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}</span><span><button class="sm" data-ced="${c.id}">Editar</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
+  $("#cList").innerHTML=compras.length?`<p class="cmp">${tl} (${lc.length})</p>`+lc.map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}</span><span><button class="sm" data-ced="${c.id}">Editar</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
 }
 $("#etfList").addEventListener("click",async e=>{
   const d=e.target.dataset,x=etfs.find(y=>y.id===(d.epr||d.edel||d.etp||d.eed||d.ecp));if(!x)return;

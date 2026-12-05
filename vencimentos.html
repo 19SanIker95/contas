@@ -101,7 +101,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   <div class="top">
     <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
     <h1>Contas a pagar</h1>
-    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <div class="sum">
     <div><span>A pagar em 30 dias</span><b class="out" id="s30">…</b></div>
@@ -139,6 +139,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   </section>
 </div>
 </main>
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -153,12 +154,12 @@ const AUTH_STORE=(()=>{
   };
 })();
 const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
-const fmt=n=>new Intl.NumberFormat("pt-PT",{style:"currency",currency:"EUR"}).format(n);
+const fmt=n=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{style:"currency",currency:"EUR"}).format(n);
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
 const num=v=>{const n=parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
-const D=s=>parse(s).toLocaleDateString("pt-PT",{day:"numeric",month:"short",year:"numeric"});
+const D=s=>parse(s).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",year:"numeric"});
 const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
 const AV={0:"no dia",1:"1 dia antes",3:"3 dias antes",7:"7 dias antes"};
 const RP={nao:"",mensal:"todos os meses",anual:"todos os anos"};
@@ -205,7 +206,7 @@ function draw(){
 }
 function drawCal(hoje){
   const y=mes.getFullYear(),m=mes.getMonth(),dim=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7;
-  const t=mes.toLocaleDateString("pt-PT",{month:"long",year:"numeric"});$("#calLbl").textContent=t.charAt(0).toUpperCase()+t.slice(1);
+  const t=mes.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#calLbl").textContent=t.charAt(0).toUpperCase()+t.slice(1);
   let h=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<b class="h">${x}</b>`).join("");
   for(let i=0;i<off;i++)h+="<span></span>";
   for(let d=1;d<=dim;d++){

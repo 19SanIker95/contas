@@ -95,7 +95,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   <div class="top">
     <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
     <h1>To Do List</h1>
-    <div><span class="link" id="who" style="text-decoration:none"></span><button class="link" id="logout" type="button">Sair</button></div>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
   </div>
   <section>
     <h2>Nova tarefa</h2>
@@ -133,6 +133,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   </section>
 </div>
 </main>
+<script src="i18n.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -149,7 +150,7 @@ const AUTH_STORE=(()=>{
 const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const D=s=>new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+const D=s=>new Date(s+"T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 const PRI={alta:0,normal:1,baixa:2},PN={alta:"Prioridade alta",normal:"Normal",baixa:"Prioridade baixa"};
 const erro=t=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?" err":"")};
 let user=null,tar=[],filtro="pend",editId=null;
@@ -186,9 +187,9 @@ function draw(){
   $("#clear").hidden=!fim.length;
   $("#list").innerHTML=v.length?v.map(t=>{
     const hr=t.hora?t.hora.slice(0,5):"",atraso=!t.concluida&&t.prazo&&(t.hora?new Date(t.prazo_em)<new Date():t.prazo<h),hojeT=!t.concluida&&t.prazo===h;
-    const dl=t.prazo?D(t.prazo)+(hr?" às "+hr:""):"";
+    const dl=t.prazo?D(t.prazo)+(hr?" "+window.t("às")+" "+hr:""):"";
     const av=t.aviso_min==null||t.concluida?"":t.avisado_em?"aviso enviado":"aviso agendado";
-    const meta=[t.prazo?(atraso?`<span class="out">${dl} (em atraso)</span>`:hojeT?`<b>Hoje${hr?" às "+hr:""}</b>`:dl):"",t.prioridade==="normal"?"":PN[t.prioridade],av].filter(Boolean).join(", ");
+    const meta=[t.prazo?(atraso?`<span class="out">${dl} (em atraso)</span>`:hojeT?`<b>Hoje${hr?" "+window.t("às")+" "+hr:""}</b>`:dl):"",t.prioridade==="normal"?"":PN[t.prioridade],av].filter(Boolean).join(", ");
     const its=t.itens||[],nok=its.filter(i=>i.ok).length,op=estado.has(t.id)?estado.get(t.id):!t.concluida;
     const det=t.descricao?`<span style="display:block;white-space:pre-wrap;font-size:.9rem;color:var(--mute);margin-top:4px">${esc(t.descricao)}</span>`:"";
     const chk=its.length?`<details data-det="${t.id}" ${op?"open":""} style="margin-top:6px"><summary style="cursor:pointer;font-size:.85rem;color:var(--mute)">Checklist ${nok}/${its.length}</summary>${its.map((i,n)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-it="${t.id}:${n}" ${i.ok?"checked":""}><span class="${i.ok?"fim":""}">${esc(i.t)}</span></label>`).join("")}</details>`:"";
