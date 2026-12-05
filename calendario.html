@@ -107,6 +107,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .pes{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .pes:first-child{border-top:0}.pes input[type=color]{width:34px;height:34px;min-height:0;padding:0;border:1px solid var(--line);border-radius:8px;background:none;flex:none}
 .pes b{flex:1;min-width:0;font-weight:500}
+#fer small{display:block;color:var(--mute);font-size:.82rem}#fer .pes{flex-wrap:wrap}
 textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:64px;resize:vertical;box-sizing:border-box}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
@@ -161,6 +162,11 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
     </form>
     <p class="msg" id="msg" role="status"></p>
     <p class="cmp">Se não indicares a hora, o aviso conta a partir das 09:00 do dia do evento. Os avisos chegam por email e/ou ntfy, como na <a class="link" href="todo.html">To Do List</a> (as definições de alertas são as mesmas).</p>
+  </section>
+
+  <section style="margin-top:16px">
+    <h2 id="ferT">Férias</h2>
+    <div id="fer"></div>
   </section>
 
   <section style="margin-top:16px">
@@ -222,7 +228,7 @@ function feriadosEm(de,ate){const L=[];for(let y=de.getFullYear();y<=ate.getFull
 const TIPOS={consulta:"🩺 Consulta",atividade:"⚽ Atividade",aniversario:"🎂 Aniversário",escola:"🏫 Escola",reuniao:"👥 Reunião",ferias:"🏖️ Férias",outro:"📌 Outro"};
 const RP={nao:"",semanal:"todas as semanas",mensal:"todos os meses",anual:"todos os anos"};
 const AV={0:"à hora do evento",15:"15 minutos antes",60:"1 hora antes",180:"3 horas antes",1440:"1 dia antes",2880:"2 dias antes"};
-let pessoas=[],evs=[],oculto=new Set(),mes=new Date(),diaSel=iso(new Date()),editId=null,cor=PAL[0];
+let pessoas=[],direitos=[],evs=[],oculto=new Set(),mes=new Date(),diaSel=iso(new Date()),editId=null,cor=PAL[0];
 mes=new Date(mes.getFullYear(),mes.getMonth(),1);
 
 /* ---------- Sessão ---------- */
@@ -242,7 +248,8 @@ async function init(){
   load();
 }
 async function load(){
-  const[a,b]=await Promise.all([sb.from("familia_pessoas").select("*").order("criado_em"),sb.from("eventos").select("*").order("data")]);
+  const[a,b,c]=await Promise.all([sb.from("familia_pessoas").select("*").order("criado_em"),sb.from("eventos").select("*").order("data"),sb.from("ferias_direito").select("*")]);
+  direitos=c&&!c.error?(c.data||[]):[];
   if(a.error||b.error){erro($("#msg"),"Não foi possível carregar: "+(a.error||b.error).message+". Confirma que correste o setup-v15.sql.");return}
   erro($("#msg"),"");pessoas=a.data||[];evs=b.data||[];cor=PAL.find(c=>!pessoas.some(p=>(p.cor||"").toLowerCase()===c))||PAL[0];
   $("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)));draw();
@@ -277,7 +284,31 @@ function noIntervalo(de,ate){                 // [{e,d}] ordenado
 }
 
 /* ---------- Ecrã ---------- */
-function draw(){drawChips();drawCal();drawDia();drawProx();drawPessoas();drawSel()}
+/* ---------- Férias: dias úteis (sem fins de semana nem feriados) ---------- */
+function diasFerias(pid,ano){
+  const hoje=iso(new Date()),F=feriados(ano);let g=0,f=0;
+  evs.filter(e=>e.tipo==="ferias"&&e.pessoa_id===pid).forEach(e=>{
+    for(let d=parse(e.data),b=parse(e.data_fim||e.data);d<=b;d=addD(d,1)){
+      if(d.getFullYear()!==ano||d.getDay()===0||d.getDay()===6)continue;
+      const k=iso(d);if(F[k]&&F[k]!=="Carnaval (tolerância)")continue;
+      k<=hoje?g++:f++;
+    }});
+  const x=direitos.find(r=>r.pessoa_id===pid&&r.ano===ano),p=pes(pid),tot=x?x.dias:(p&&p.ferias_dias!=null?p.ferias_dias:null);
+  return{g,f,tot};
+}
+function resumoFerias(pid,ano){
+  const r=diasFerias(pid,ano);
+  if(r.tot==null)return`gozados ${r.g} dias, marcados ${r.f} dias`;
+  const falta=r.tot-r.g;
+  return falta===1?`gozados ${r.g} de ${r.tot} dias · falta 1 dia`:falta<0?`gozados ${r.g} de ${r.tot} dias · ${-falta} dias a mais`:`gozados ${r.g} de ${r.tot} dias · faltam ${falta} dias`;
+}
+function drawFer(){
+  const ano=mes.getFullYear(),L=pessoas.filter(p=>p.ferias_dias!=null||direitos.some(x=>x.pessoa_id===p.id)||evs.some(e=>e.tipo==="ferias"&&e.pessoa_id===p.id));
+  $("#ferT").textContent="Férias em "+ano;
+  $("#fer").innerHTML=L.length?L.map(p=>{const r=diasFerias(p.id,ano),por=r.tot==null?null:r.tot-r.g-r.f;
+    return`<div class="pes"><i class="dot" style="width:12px;height:12px;flex:none;background:${p.cor}"></i><span style="flex:1"><b>${esc(p.nome)}</b><small>${r.tot==null?"Direito não definido":"Direito: "+r.tot+" dias"}</small>${p.ferias_dias!=null&&p.ferias_dias!==r.tot&&r.tot!=null?`<small>Normal: ${p.ferias_dias} dias</small>`:""}<small>${por==null?`gozados ${r.g} · marcados ${r.f}`:`gozados ${r.g} · marcados ${r.f} · por marcar ${por}`}</small></span><button class="sm" data-fano="${p.id}">Dias deste ano</button><button class="sm" data-fnorm="${p.id}">Dias normais</button></div>`}).join(""):'<p class="empty">Marca férias no calendário (tipo Férias, para uma pessoa) para veres aqui os dias gozados e os que faltam.</p>';
+}
+function draw(){drawFer();drawChips();drawCal();drawDia();drawProx();drawPessoas();drawSel()}
 function drawChips(){
   const todos=[...pessoas.map(p=>({id:p.id,nome:p.nome,cor:p.cor})),{id:"_",nome:"Toda a família",cor:""}];
   $("#chips").innerHTML=todos.map(p=>`<button type="button" class="chip" data-p="${p.id}" aria-pressed="${!oculto.has(p.id)}" style="${p.cor?`--c:${p.cor}`:""}"><i></i>${esc(p.nome)}</button>`).join("")+`<button type="button" class="chip" data-fer="1" aria-pressed="${verFer}" style="--c:#c92a2a"><i></i>Feriados</button>`;
@@ -298,7 +329,7 @@ function linha(o,hoje,comData){
   if(o.h)return `<div class="ev"><span class="bar" style="--c:var(--out)"></span><span class="hr">Feriado</span><span class="tt"><b>🎌 ${esc(o.h)}</b>${comData?`<small>${D(o.d)}</small>`:""}</span></div>`;
   const e=o.e,p=pes(e.pessoa_id),b=parse(e.data),idade=e.tipo==="aniversario"&&e.repete==="anual"?parse(o.s||o.d).getFullYear()-b.getFullYear():0;
   const meta=[comData?D(o.d):"",p?esc(p.nome):"Toda a família",TIPOS[e.tipo].replace(/^\S+\s/,""),e.local?esc(e.local):"",idade>0?idade+" anos":"",o.sp?"até "+D(iso(addD(parse(o.s),o.sp))):"",RP[e.repete]||"",e.aviso_min!=null?"aviso "+AV[e.aviso_min]:""].filter(Boolean).join(", ");
-  return `<div class="ev"><span class="bar" style="--c:${corDe(e)}"></span><span class="hr">${e.hora?e.hora.slice(0,5):"Dia todo"}</span><span class="tt"><b>${TIPOS[e.tipo].split(" ")[0]} ${esc(e.titulo)}</b><small>${meta}</small>${e.descricao?`<small>${esc(e.descricao)}</small>`:""}</span><span class="bt"><button class="sm" data-edt="${e.id}">Editar</button> <button class="sm" data-del="${e.id}">Apagar</button></span></div>`;
+  return `<div class="ev"><span class="bar" style="--c:${corDe(e)}"></span><span class="hr">${e.hora?e.hora.slice(0,5):"Dia todo"}</span><span class="tt"><b>${TIPOS[e.tipo].split(" ")[0]} ${esc(e.titulo)}</b>${e.tipo==="ferias"&&p?`<small><b>${resumoFerias(p.id,parse(o.d).getFullYear())}</b></small>`:""}<small>${meta}</small>${e.descricao?`<small>${esc(e.descricao)}</small>`:""}</span><span class="bt"><button class="sm" data-edt="${e.id}">Editar</button> <button class="sm" data-del="${e.id}">Apagar</button></span></div>`;
 }
 function drawDia(){
   $("#diaT").textContent=cap(DL(diaSel));
@@ -320,8 +351,8 @@ function drawPessoas(){
 $("#chips").addEventListener("click",e=>{const f=e.target.closest("button[data-fer]");if(f){verFer=!verFer;try{localStorage.setItem("cal_feriados",verFer?"1":"0")}catch(_){}draw();return}
   const b=e.target.closest("button[data-p]");if(!b)return;const id=b.dataset.p;oculto.has(id)?oculto.delete(id):oculto.add(id);draw()});
 $("#cal").addEventListener("click",e=>{const b=e.target.closest("button[data-dia]");if(!b)return;diaSel=b.dataset.dia;if(!editId)$("#data").value=diaSel;drawCal();drawDia()});
-$("#cPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);drawCal()};
-$("#cNext").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()+1,1);drawCal()};
+$("#cPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);drawCal();drawFer()};
+$("#cNext").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()+1,1);drawCal();drawFer()};
 $("#cHoje").onclick=()=>{const h=new Date();mes=new Date(h.getFullYear(),h.getMonth(),1);diaSel=iso(h);if(!editId)$("#data").value=diaSel;draw()};
 
 /* ---------- Editar e apagar eventos ---------- */
@@ -372,6 +403,20 @@ $("#fp").addEventListener("submit",async e=>{
   $("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)));load();
 });
 $("#pessoas").addEventListener("change",async e=>{const id=e.target.dataset.pc;if(!id)return;const r=await sb.from("familia_pessoas").update({cor:e.target.value}).eq("id",id);if(r.error)alert(r.error.message);load()});
+$("#fer").addEventListener("click",async e=>{
+  const a=e.target.closest("[data-fano]"),n=e.target.closest("[data-fnorm]");if(!a&&!n)return;
+  const id=(a||n).dataset.fano||(a||n).dataset.fnorm,p=pes(id),ano=mes.getFullYear();
+  if(a){
+    const x=direitos.find(r=>r.pessoa_id===id&&r.ano===ano),v=prompt("Dias de férias de "+p.nome+" em "+ano+":",x?x.dias:(p.ferias_dias!=null?p.ferias_dias:""));if(v===null)return;
+    const d=parseInt(v,10);if(!(d>=0&&d<=366)){alert("Indica um número entre 0 e 366.");return}
+    const r=await sb.from("ferias_direito").upsert({pessoa_id:id,ano,dias:d},{onConflict:"pessoa_id,ano"});if(r.error){alert(r.error.message);return}
+  }else{
+    const v=prompt("Dias de férias normais por ano de "+p.nome+":",p.ferias_dias!=null?p.ferias_dias:"");if(v===null)return;
+    const d=parseInt(v,10);if(!(d>=0&&d<=366)){alert("Indica um número entre 0 e 366.");return}
+    const r=await sb.from("familia_pessoas").update({ferias_dias:d}).eq("id",id);if(r.error){alert(r.error.message);return}
+  }
+  load();
+});
 $("#pessoas").addEventListener("click",async e=>{
   const d=e.target.closest("button")?.dataset;if(!d)return;const p=pes(d.pr||d.pd);if(!p)return;
   if(d.pr){const v=(prompt("Novo nome para «"+p.nome+"»:",p.nome)||"").trim();if(!v||v===p.nome)return;const r=await sb.from("familia_pessoas").update({nome:v}).eq("id",p.id);if(r.error)alert(r.error.message);load()}
