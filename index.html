@@ -122,6 +122,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="todo.html"><b>To Do List</b><span>Tarefas pendentes, prazos e prioridades.</span></a>
     <a class="card" href="vencimentos.html"><b>Contas a pagar</b><span>Renda, seguros, impostos e faturas com datas de vencimento e avisos.</span></a>
     <a class="card" href="metas.html"><b>Metas de poupança</b><span>Objetivos, progresso e quanto poupar por mês.</span></a>
+    <a class="card" href="calendario.html"><b>Calendário familiar</b><span>Consultas, atividades, aniversários e reuniões, com uma cor por pessoa.</span></a>
   </div>
   <div style="margin-top:24px">
     <h2>Resumo geral</h2>
@@ -147,6 +148,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <section><h2>Tarefas</h2><div id="rTar"></div></section>
       <section class="wide"><h2>Alertas</h2><div id="rAl"></div></section>
       <section class="wide"><h2>Contas a pagar</h2><div id="rVen"></div></section>
+      <section class="wide"><h2>Próximos eventos</h2><div id="rEve"></div></section>
       <section class="wide"><h2>Metas de poupança</h2><div id="rMet"></div></section>
       <section class="wide"><h2>Contas e investimentos</h2><div id="rLista"></div></section>
     </div>
@@ -287,7 +289,7 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f,vn,mt,mm]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
@@ -297,7 +299,9 @@ async function resumo(){
     sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura"),
     sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc"),
     sb.from("metas").select("id,nome,objetivo").order("criado_em"),
-    sb.from("meta_movimentos").select("meta_id,valor")
+    sb.from("meta_movimentos").select("meta_id,valor"),
+    sb.from("eventos").select("titulo,data,hora,tipo,repete,pessoa_id"),
+    sb.from("familia_pessoas").select("id,nome,cor")
   ]);
   if(my!==rsSeq)return;
 
@@ -357,6 +361,22 @@ async function resumo(){
   $("#rVen").innerHTML=vn.error?'<p class="empty">Ainda não há dados de vencimentos (corre o setup-v13.sql).</p>':
     `<p class="cmp" style="margin:0 0 6px">${vv.length} nos próximos 30 dias${vv.length?`, total ${fE(vv.reduce((n,x)=>n+n2(x.valor),0))}`:""}.</p>`+
     (vv.length?vv.slice(0,5).map(x=>`<div class="row"><span>${hE(x.titulo)}</span><small>${dB(x.data_venc)}${x.valor!=null?" · "+fE(n2(x.valor)):""}</small></div>`).join(""):'<p class="empty">Nada a pagar nos próximos 30 dias.</p>');
+
+  // próximos eventos (7 dias), com repetições
+  {
+    const EC={consulta:"🩺",atividade:"⚽",aniversario:"🎂",escola:"🏫",reuniao:"👥",outro:"📌"},PS=fp.data||[];
+    const pd=x=>{const[a,b,c]=x.split("-").map(Number);return new Date(a,b-1,c)},cl=(yy,mm,dd)=>new Date(yy,mm,Math.min(dd,new Date(yy,mm+1,0).getDate()));
+    const oc=(e,de,ate)=>{const b=pd(e.data),o=[];
+      if(e.repete==="nao"){if(b>=de&&b<=ate)o.push(dI(b));return o}
+      if(e.repete==="semanal"){let d=b;if(d<de)d=new Date(b.getFullYear(),b.getMonth(),b.getDate()+7*Math.ceil(Math.round((de-d)/864e5)/7));for(;d<=ate;d=new Date(d.getFullYear(),d.getMonth(),d.getDate()+7))o.push(dI(d));return o}
+      if(e.repete==="mensal"){for(let yy=de.getFullYear(),mm=de.getMonth();new Date(yy,mm,1)<=ate;mm++){if(mm>11){mm=0;yy++}const d=cl(yy,mm,b.getDate());if(d>=b&&d>=de&&d<=ate)o.push(dI(d))}return o}
+      for(let yy=de.getFullYear();yy<=ate.getFullYear();yy++){const d=cl(yy,b.getMonth(),b.getDate());if(d>=b&&d>=de&&d<=ate)o.push(dI(d))}return o};
+    const d0=new Date(y,m,now.getDate()),L=[];
+    (ev.data||[]).forEach(e=>oc(e,d0,new Date(y,m,now.getDate()+7)).forEach(d=>L.push({e,d})));
+    L.sort((a1,b1)=>a1.d.localeCompare(b1.d)||(a1.e.hora||"").localeCompare(b1.e.hora||""));
+    $("#rEve").innerHTML=ev.error?'<p class="empty">Ainda não há dados do calendário (corre o setup-v15.sql).</p>':
+      L.length?L.slice(0,6).map(o=>{const p=PS.find(q=>q.id===o.e.pessoa_id);return `<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p?hE(p.cor):"var(--mute)"};margin-right:6px"></i>${EC[o.e.tipo]||""} ${hE(o.e.titulo)}</span><small>${dB(o.d)}${o.e.hora?" "+o.e.hora.slice(0,5):""}${p?" · "+hE(p.nome):""}</small></div>`}).join(""):'<p class="empty">Sem eventos nos próximos 7 dias.</p>';
+  }
 
   // metas
   const MG=mm.data||[];
@@ -474,7 +494,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","familia_pessoas","eventos"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){
