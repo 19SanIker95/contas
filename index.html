@@ -103,6 +103,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <label style="display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.9rem"><input type="checkbox" id="mMail" style="width:auto;min-height:0"> Lembrar o meu email</label>
       <button class="add" type="submit" id="authBtn">Entrar</button>
     </form>
+    <p class="switch" id="guestP" style="margin-top:12px"><button class="sm" id="guestBtn" type="button">Entrar como convidado</button></p>
     <p class="msg" id="authMsg" role="status"></p><p class="switch" id="forgotP"><button class="link" id="forgot" type="button">Esqueci a palavra-passe</button></p>
     <p class="switch"><span id="switchTxt">Ainda não tens conta?</span> <button class="link" id="switchBtn" type="button">Criar conta</button></p>
   </div>
@@ -200,7 +201,7 @@ function setMode(m){
   $("#switchBtn").textContent=login?"Criar conta":"Entrar";
   $("#pass").autocomplete=login?"current-password":"new-password";
   const rec=m==="recover";
-  $("#email").parentElement.hidden=rec;$("#email").required=!rec;$("#forgotP").hidden=m!=="login";$("#switchBtn").parentElement.hidden=rec;
+  $("#email").parentElement.hidden=rec;$("#email").required=!rec;$("#forgotP").hidden=m!=="login";$("#guestP").hidden=m!=="login";$("#switchBtn").parentElement.hidden=rec;
   if(rec){$("#authTitle").textContent="Nova palavra-passe";$("#authBtn").textContent="Guardar";$("#pass").autocomplete="new-password"}
   say($("#authMsg"),"");
 }
@@ -209,6 +210,20 @@ $("#forgot").onclick=async()=>{
   if(!email){say($("#authMsg"),"Escreve primeiro o teu email.","err");return}
   const{error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.href.split("#")[0].split("?")[0]});
   say($("#authMsg"),error?error.message:"Enviámos um email com o link para repor a palavra-passe.",error?"err":"ok");
+};
+// Conta de convidado (partilhada e pública: não guardes aqui dados reais).
+// Pode ser alterada em config.js com: window.APP_CONFIG.guest={email:"...",password:"..."}
+const GUEST=Object.assign({email:"usertest@test.com",password:"usertest"},window.APP_CONFIG.guest||{});
+$("#guestBtn").onclick=async()=>{
+  const b=$("#guestBtn");b.disabled=true;$("#authBtn").disabled=true;say($("#authMsg"),"A entrar como convidado…");
+  try{
+    localStorage.setItem("lembrar_sessao","0");   // a sessão de convidado termina ao fechar o separador
+    const{error}=await sb.auth.signInWithPassword({email:GUEST.email,password:GUEST.password});
+    if(error)throw error;
+  }catch(err){
+    const m=String(err.message||err);
+    say($("#authMsg"),/invalid login/i.test(m)?"A conta de convidado não existe ou a palavra-passe mudou. Cria-a primeiro no Supabase (Authentication → Users).":m,"err");
+  }finally{b.disabled=false;$("#authBtn").disabled=false}
 };
 $("#switchBtn").onclick=()=>setMode(mode==="login"?"signup":"login");
 
