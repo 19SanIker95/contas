@@ -300,7 +300,7 @@ async function resumo(){
     sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc"),
     sb.from("metas").select("id,nome,objetivo").order("criado_em"),
     sb.from("meta_movimentos").select("meta_id,valor"),
-    sb.from("eventos").select("titulo,data,hora,tipo,repete,pessoa_id"),
+    sb.from("eventos").select("titulo,data,data_fim,hora,tipo,repete,pessoa_id"),
     sb.from("familia_pessoas").select("id,nome,cor")
   ]);
   if(my!==rsSeq)return;
@@ -364,7 +364,7 @@ async function resumo(){
 
   // próximos eventos (7 dias), com repetições
   {
-    const EC={consulta:"🩺",atividade:"⚽",aniversario:"🎂",escola:"🏫",reuniao:"👥",outro:"📌"},PS=fp.data||[];
+    const EC={consulta:"🩺",atividade:"⚽",aniversario:"🎂",escola:"🏫",reuniao:"👥",ferias:"🏖️",outro:"📌"},PS=fp.data||[];
     const pd=x=>{const[a,b,c]=x.split("-").map(Number);return new Date(a,b-1,c)},cl=(yy,mm,dd)=>new Date(yy,mm,Math.min(dd,new Date(yy,mm+1,0).getDate()));
     const oc=(e,de,ate)=>{const b=pd(e.data),o=[];
       if(e.repete==="nao"){if(b>=de&&b<=ate)o.push(dI(b));return o}
@@ -372,7 +372,8 @@ async function resumo(){
       if(e.repete==="mensal"){for(let yy=de.getFullYear(),mm=de.getMonth();new Date(yy,mm,1)<=ate;mm++){if(mm>11){mm=0;yy++}const d=cl(yy,mm,b.getDate());if(d>=b&&d>=de&&d<=ate)o.push(dI(d))}return o}
       for(let yy=de.getFullYear();yy<=ate.getFullYear();yy++){const d=cl(yy,b.getMonth(),b.getDate());if(d>=b&&d>=de&&d<=ate)o.push(dI(d))}return o};
     const d0=new Date(y,m,now.getDate()),L=[];
-    (ev.data||[]).forEach(e=>oc(e,d0,new Date(y,m,now.getDate()+7)).forEach(d=>L.push({e,d})));
+    (ev.data||[]).forEach(e=>{const sp=e.data_fim?Math.max(0,Math.round((pd(e.data_fim)-pd(e.data))/864e5)):0,fim=new Date(y,m,now.getDate()+7);
+      oc(e,new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-sp),fim).forEach(s0=>{const b=pd(s0);for(let k=0;k<=sp;k++){const dk=new Date(b.getFullYear(),b.getMonth(),b.getDate()+k);if(dk>=d0&&dk<=fim)L.push({e,d:dI(dk)})}})});
     L.sort((a1,b1)=>a1.d.localeCompare(b1.d)||(a1.e.hora||"").localeCompare(b1.e.hora||""));
     $("#rEve").innerHTML=ev.error?'<p class="empty">Ainda não há dados do calendário (corre o setup-v15.sql).</p>':
       L.length?L.slice(0,6).map(o=>{const p=PS.find(q=>q.id===o.e.pessoa_id);return `<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p?hE(p.cor):"var(--mute)"};margin-right:6px"></i>${EC[o.e.tipo]||""} ${hE(o.e.titulo)}</span><small>${dB(o.d)}${o.e.hora?" "+o.e.hora.slice(0,5):""}${p?" · "+hE(p.nome):""}</small></div>`}).join(""):'<p class="empty">Sem eventos nos próximos 7 dias.</p>';

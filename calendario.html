@@ -142,12 +142,13 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   <section style="margin-top:16px">
     <h2 id="fTitle">Novo evento</h2>
     <form id="f">
-      <div class="full"><label for="titulo">Título</label><input id="titulo" maxlength="200" placeholder="Ex.: consulta de pediatria, treino de natação" required></div>
+      <div class="full"><label for="titulo">Título</label><input id="titulo" maxlength="200" placeholder="Ex.: consulta de pediatria, treino de natação"></div>
       <div><label for="tipo">Tipo</label><select id="tipo">
         <option value="consulta">🩺 Consulta</option><option value="atividade">⚽ Atividade</option><option value="aniversario">🎂 Aniversário</option>
-        <option value="escola">🏫 Escola</option><option value="reuniao">👥 Reunião</option><option value="outro" selected>📌 Outro</option></select></div>
+        <option value="escola">🏫 Escola</option><option value="reuniao">👥 Reunião</option><option value="ferias">🏖️ Férias</option><option value="outro" selected>📌 Outro</option></select></div>
       <div><label for="pessoa">Para quem</label><select id="pessoa"></select></div>
       <div><label for="data">Data</label><input id="data" type="date" required></div>
+      <div><label for="fim">Até (opcional, vários dias)</label><input id="fim" type="date"></div>
       <div><label for="hora">Hora (opcional)</label><input id="hora" type="time"></div>
       <div class="full"><label for="local">Local (opcional)</label><input id="local" maxlength="200" placeholder="Ex.: Centro de saúde"></div>
       <div><label for="rep">Repetir</label><select id="rep"><option value="nao">Não repete</option><option value="semanal">Todas as semanas</option><option value="mensal">Todos os meses</option><option value="anual">Todos os anos</option></select></div>
@@ -218,7 +219,7 @@ function feriados(y){
   return _fc[y]=M;
 }
 function feriadosEm(de,ate){const L=[];for(let y=de.getFullYear();y<=ate.getFullYear();y++){const M=feriados(y);Object.keys(M).forEach(d=>{if(d>=iso(de)&&d<=iso(ate))L.push({h:M[d],d})})}return L}
-const TIPOS={consulta:"🩺 Consulta",atividade:"⚽ Atividade",aniversario:"🎂 Aniversário",escola:"🏫 Escola",reuniao:"👥 Reunião",outro:"📌 Outro"};
+const TIPOS={consulta:"🩺 Consulta",atividade:"⚽ Atividade",aniversario:"🎂 Aniversário",escola:"🏫 Escola",reuniao:"👥 Reunião",ferias:"🏖️ Férias",outro:"📌 Outro"};
 const RP={nao:"",semanal:"todas as semanas",mensal:"todos os meses",anual:"todos os anos"};
 const AV={0:"à hora do evento",15:"15 minutos antes",60:"1 hora antes",180:"3 horas antes",1440:"1 dia antes",2880:"2 dias antes"};
 let pessoas=[],evs=[],oculto=new Set(),mes=new Date(),diaSel=iso(new Date()),editId=null,cor=PAL[0];
@@ -268,7 +269,9 @@ const pes=id=>pessoas.find(p=>p.id===id);
 const corDe=e=>(pes(e.pessoa_id)||{}).cor||"var(--mute)";
 const visivel=e=>!oculto.has(e.pessoa_id||"_");
 function noIntervalo(de,ate){                 // [{e,d}] ordenado
-  const L=[];evs.filter(visivel).forEach(e=>ocorrencias(e,de,ate).forEach(d=>L.push({e,d})));
+  const L=[];evs.filter(visivel).forEach(e=>{
+    const sp=e.data_fim?Math.max(0,Math.round((parse(e.data_fim)-parse(e.data))/864e5)):0;
+    ocorrencias(e,addD(de,-sp),ate).forEach(s0=>{const b=parse(s0);for(let k=0;k<=sp;k++){const dk=addD(b,k);if(dk>=de&&dk<=ate)L.push({e,d:iso(dk),s:s0,k,sp})}})});
   if(verFer)feriadosEm(de,ate).forEach(o=>L.push(o));
   return L.sort((x,y)=>x.d.localeCompare(y.d)||((x.e&&x.e.hora)||"").localeCompare((y.e&&y.e.hora)||""));
 }
@@ -293,8 +296,8 @@ function drawCal(){
 }
 function linha(o,hoje,comData){
   if(o.h)return `<div class="ev"><span class="bar" style="--c:var(--out)"></span><span class="hr">Feriado</span><span class="tt"><b>🎌 ${esc(o.h)}</b>${comData?`<small>${D(o.d)}</small>`:""}</span></div>`;
-  const e=o.e,p=pes(e.pessoa_id),b=parse(e.data),idade=e.tipo==="aniversario"&&e.repete==="anual"?parse(o.d).getFullYear()-b.getFullYear():0;
-  const meta=[comData?D(o.d):"",p?esc(p.nome):"Toda a família",TIPOS[e.tipo].replace(/^\S+\s/,""),e.local?esc(e.local):"",idade>0?idade+" anos":"",RP[e.repete]||"",e.aviso_min!=null?"aviso "+AV[e.aviso_min]:""].filter(Boolean).join(", ");
+  const e=o.e,p=pes(e.pessoa_id),b=parse(e.data),idade=e.tipo==="aniversario"&&e.repete==="anual"?parse(o.s||o.d).getFullYear()-b.getFullYear():0;
+  const meta=[comData?D(o.d):"",p?esc(p.nome):"Toda a família",TIPOS[e.tipo].replace(/^\S+\s/,""),e.local?esc(e.local):"",idade>0?idade+" anos":"",o.sp?"até "+D(iso(addD(parse(o.s),o.sp))):"",RP[e.repete]||"",e.aviso_min!=null?"aviso "+AV[e.aviso_min]:""].filter(Boolean).join(", ");
   return `<div class="ev"><span class="bar" style="--c:${corDe(e)}"></span><span class="hr">${e.hora?e.hora.slice(0,5):"Dia todo"}</span><span class="tt"><b>${TIPOS[e.tipo].split(" ")[0]} ${esc(e.titulo)}</b><small>${meta}</small>${e.descricao?`<small>${esc(e.descricao)}</small>`:""}</span><span class="bt"><button class="sm" data-edt="${e.id}">Editar</button> <button class="sm" data-del="${e.id}">Apagar</button></span></div>`;
 }
 function drawDia(){
@@ -334,7 +337,7 @@ function onLista(e){
 $("#dia").addEventListener("click",onLista);$("#prox").addEventListener("click",onLista);
 function startEdit(ev){
   editId=ev.id;$("#fTitle").textContent="Editar evento";
-  $("#titulo").value=ev.titulo;$("#tipo").value=ev.tipo;$("#pessoa").value=ev.pessoa_id||"";$("#data").value=ev.data;$("#hora").value=ev.hora?ev.hora.slice(0,5):"";
+  $("#titulo").value=ev.titulo;$("#tipo").value=ev.tipo;$("#pessoa").value=ev.pessoa_id||"";$("#data").value=ev.data;$("#fim").value=ev.data_fim||"";$("#hora").value=ev.hora?ev.hora.slice(0,5):"";
   $("#local").value=ev.local||"";$("#rep").value=ev.repete;$("#aviso").value=ev.aviso_min==null?"":String(ev.aviso_min);$("#desc").value=ev.descricao||"";
   $("#save").textContent="Atualizar evento";$("#cancel").hidden=false;window.scrollTo({top:$("#fTitle").offsetTop-10,behavior:"smooth"});$("#titulo").focus();
 }
@@ -343,9 +346,13 @@ $("#cancel").onclick=stopEdit;
 $("#tipo").onchange=()=>{if($("#tipo").value==="aniversario"&&$("#rep").value==="nao")$("#rep").value="anual"};
 $("#f").addEventListener("submit",async e=>{
   e.preventDefault();
-  const titulo=$("#titulo").value.trim(),data=$("#data").value;if(!titulo||!data)return;
+  const data=$("#data").value,fim=$("#fim").value,tp=$("#tipo").value;
+  let titulo=$("#titulo").value.trim();
+  if(!titulo&&tp==="ferias"){const pp=pes($("#pessoa").value);titulo=pp?"Férias - "+pp.nome:"Férias"}
+  if(!titulo||!data){erro($("#msg"),"Indica um título.");return}
+  if(fim&&fim<data){erro($("#msg"),"A data final tem de ser igual ou posterior à data de início.");return}
   const av=$("#aviso").value;
-  const row={titulo,descricao:$("#desc").value.trim()||null,data,hora:$("#hora").value||null,pessoa_id:$("#pessoa").value||null,tipo:$("#tipo").value,
+  const row={titulo,descricao:$("#desc").value.trim()||null,data,data_fim:fim||null,hora:$("#hora").value||null,pessoa_id:$("#pessoa").value||null,tipo:$("#tipo").value,
     local:$("#local").value.trim()||null,repete:$("#rep").value,aviso_min:av===""?null:Number(av),avisado_ocorrencia:null};
   $("#save").disabled=true;
   const{error}=await(editId?sb.from("eventos").update(row).eq("id",editId):sb.from("eventos").insert(row));
