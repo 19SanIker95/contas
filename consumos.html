@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Consumos da casa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efeb;--card:#f8faf8;--ink:#17262f;--mute:#5d6e75;--line:#cdd8d2;--in:#0e7a6b;--out:#b23a48;--acc:#17262f;--accink:#f8faf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a20;--card:#17262f;--ink:#e6eeea;--mute:#8fa3aa;--line:#2a3d47;--in:#3cc2ad;--out:#ee7b88;--acc:#e6eeea;--accink:#0f1a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:1.1rem;font-weight:700;margin:0}
+.link{border:0;background:transparent;color:var(--mute);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;padding:6px}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:9px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.nav strong{font-size:1.05rem;text-transform:capitalize}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.1rem;cursor:pointer}
+.nav .hoje{width:auto;border-radius:20px;padding:0 14px;font:inherit;font-size:.9rem}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sum div{background:var(--card);padding:14px 12px}
+.sum span{display:block;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:clamp(1.05rem,4.2vw,1.55rem);font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.in{color:var(--in)}.out{color:var(--out)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+section,.authbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:.95rem;margin:0 0 12px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form .full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:40px}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;border-radius:10px;padding:11px;cursor:pointer}
+.add:disabled{opacity:.6;cursor:wait}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:2px}
+.bk{flex:1 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}
+.pair{display:flex;align-items:flex-end;gap:1px;height:100%;width:100%}
+.pair i{flex:1;display:block;border-radius:3px 3px 0 0;min-height:0}
+.pair .a{background:var(--in)}.pair .b{background:var(--out)}
+.lbl{display:flex;gap:3px;font-size:.68rem;color:var(--mute);margin-top:4px;overflow:hidden}
+.lbl span{flex:1 0 12px;text-align:center;min-width:12px}
+.cat{margin-bottom:10px}
+.cat .t{display:flex;justify-content:space-between;font-size:.9rem}
+.cat .r{height:7px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}
+.cat .r i{display:block;height:100%;background:var(--out);border-radius:4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:52px 1fr auto 32px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li small{color:var(--mute);display:block;font-size:.78rem}
+li .d{color:var(--mute);font-size:.85rem}
+li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
+.empty{color:var(--mute);margin:0}
+.wide{grid-column:1/-1}
+.authbox{max-width:380px;margin:12vh auto 0}
+.authbox form{grid-template-columns:1fr}
+.msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
+.msg.err{color:var(--out)}.msg.ok{color:var(--in)}
+.switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--mute);vertical-align:middle;margin-left:4px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card b{display:block;font-size:1.1rem;margin-bottom:4px}
+.card span{color:var(--mute);font-size:.9rem}
+.card:hover,.card:focus-visible{border-color:var(--in)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
+.fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.card.on{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}
+.card strong{font-weight:700;color:var(--ink)}
+.alerta{display:block;margin-top:6px;font-size:.85rem;color:var(--out);font-weight:500}
+.hint{margin:0;font-size:.8rem;color:var(--mute)}
+.chart{display:flex;align-items:flex-end;gap:4px;height:170px;padding-top:4px}
+.chart .b{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.chart .b i{display:block;width:100%;max-width:38px;background:var(--in);border-radius:4px 4px 0 0}
+.chart .b i.proj{background:repeating-linear-gradient(45deg,var(--in) 0 5px,transparent 5px 9px);border:1px solid var(--in)}
+.chart .b em{font-style:normal;font-size:.62rem;color:var(--mute);white-space:nowrap;margin-bottom:2px}
+.chart .b span{font-size:.68rem;color:var(--mute);margin-top:4px;text-transform:capitalize}
+.sum small{font-size:.8rem;font-weight:700}
+.escl{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.escl span{font-size:.8rem;color:var(--mute)}
+#modo button{padding:6px 4px;font-size:.88rem}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#17262f">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Contas">
+</head>
+<body>
+<main>
+<div id="app" hidden>
+  <div class="top">
+    <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
+    <h1>Consumos da casa</h1>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+
+  <section id="setup" hidden>
+    <h2>Começar</h2>
+    <p style="margin:0 0 12px">Ainda não tens contadores. Cria os três da casa (Luz, Gás natural e Água). A água fica já com o tarifário doméstico da AdRA; na luz e no gás indicas os preços que vêm na fatura.</p>
+    <button class="add" id="criar" type="button" style="width:100%">Criar contadores</button>
+  </section>
+
+  <div class="cards" id="cards"></div>
+
+  <section id="regBox" hidden style="margin-top:16px">
+    <h2 id="regTit">Registar leitura</h2>
+    <form id="reg">
+      <div class="full"><label for="rCont">Contador</label><select id="rCont"></select></div>
+      <div><label for="rVal">Leitura</label><input id="rVal" type="number" step="any" min="0" inputmode="decimal" required></div>
+      <div><label for="rData">Data e hora</label><input id="rData" type="datetime-local" required></div>
+      <p class="full hint" id="rAnt"></p>
+      <div class="full"><label for="rFoto">Foto do contador (opcional)</label><input id="rFoto" type="file" accept="image/*" capture="environment"></div>
+      <div class="full"><label for="rNota">Nota (opcional)</label><input id="rNota" maxlength="300"></div>
+      <button class="add" type="submit" id="rSave">Guardar leitura</button>
+      <button class="sm full" type="button" id="rCancel">Cancelar</button>
+    </form>
+  </section>
+
+  <section id="det" hidden style="margin-top:16px">
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="tabs" role="tablist" id="modo" style="margin-top:8px">
+      <button role="tab" data-m="consumo">Consumo</button><button role="tab" data-m="custo">Custo estimado</button>
+    </div>
+    <div class="sum" id="resumo" style="margin-top:14px"></div>
+    <h2 style="margin-top:16px">Últimos 12 meses</h2>
+    <div class="chart" id="chart"></div>
+    <p class="hint" id="chartNota"></p>
+  </section>
+
+  <section id="histBox" hidden style="margin-top:16px">
+    <h2>Leituras</h2>
+    <div id="hist"></div>
+  </section>
+
+  <section id="tarBox" hidden style="margin-top:16px">
+    <details id="tarDet">
+      <summary class="link">Tarifário e preços</summary>
+      <form id="tf" style="margin-top:12px">
+        <div class="full"><label for="tNome">Nome</label><input id="tNome" maxlength="120" required></div>
+        <div><label for="tDesde">Em vigor desde</label><input id="tDesde" type="date" required></div>
+        <div><label for="tIva">IVA (%)</label><input id="tIva" type="number" step="any" min="0" required></div>
+        <div><label for="tFixo">Termo fixo (€/dia, sem IVA)</label><input id="tFixo" type="number" step="any" min="0"></div>
+        <div><label for="tMes">Taxas fixas (€/mês, sem IVA)</label><input id="tMes" type="number" step="any" min="0"></div>
+        <div id="wFator"><label for="tFator">Fator de conversão (kWh por m³)</label><input id="tFator" type="number" step="any" min="0"></div>
+        <div id="wPreco"><label for="tPreco">Preço da energia (€/kWh, sem IVA)</label><input id="tPreco" type="number" step="any" min="0"></div>
+        <div id="wExtra"><label for="tExtra">Saneamento e outras tarifas (€/m³)</label><input id="tExtra" type="number" step="any" min="0"></div>
+        <div id="wEsc" class="full">
+          <label>Escalões mensais (m³ → €/m³, sem IVA)</label>
+          <div id="esc"></div>
+          <button class="sm" type="button" id="escAdd" style="margin-top:6px">Adicionar escalão</button>
+        </div>
+        <p class="full hint" id="tAjuda"></p>
+        <button class="add" type="submit" id="tSave">Guardar tarifário</button>
+      </form>
+      <p class="msg" id="tMsg" role="status"></p>
+      <div id="tHist"></div>
+    </details>
+  </section>
+</div>
+</main>
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AUTH_STORE=(()=>{
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const mesK=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+const LOC=()=>window.LOCALE||"pt-PT";
+const eur=v=>v==null||!isFinite(v)?"—":v.toLocaleString(LOC(),{style:"currency",currency:"EUR"});
+const num=(v,d=1)=>v==null||!isFinite(v)?"—":v.toLocaleString(LOC(),{maximumFractionDigits:d});
+const DF=s=>new Date(s).toLocaleString(LOC(),{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const DIA=86400000;
+const TIPOS={luz:{ic:"⚡"},gas:{ic:"🔥"},agua:{ic:"💧"}};
+const UN=u=>u==="m3"?"m³":u;
+const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+let user=null,cont=[],tar=[],pre=[],lei=[],sel=null,modo="consumo";
+
+/* Tarifários de partida. Água: AdRA, tarifário doméstico geral 2026 (contador até 25 mm). */
+const DEF=[
+  {tipo:"luz",nome:"Luz",unidade:"kWh",fornecedor:null,
+   tar:{nome:"Tarifário simples",modo_calculo:"simples",iva_percent:23},precos:[{escalao_min:0,escalao_max:null,preco_unidade:0}]},
+  {tipo:"gas",nome:"Gás natural",unidade:"m3",fornecedor:null,
+   tar:{nome:"Mercado regulado",modo_calculo:"simples",iva_percent:23},precos:[{escalao_min:0,escalao_max:null,preco_unidade:0}]},
+  {tipo:"agua",nome:"Água",unidade:"m3",fornecedor:"AdRA",
+   tar:{nome:"AdRA — doméstico 2026",modo_calculo:"escaloes",taxas_fixas_mes:6.7547,iva_percent:6},
+   precos:[{escalao_min:0,escalao_max:5,preco_unidade:0.7167},{escalao_min:5,escalao_max:15,preco_unidade:1.1183},
+           {escalao_min:15,escalao_max:25,preco_unidade:1.9189},{escalao_min:25,escalao_max:null,preco_unidade:2.3303}]}
+];
+
+/* ---------- Sessão ---------- */
+$("#logout").onclick=async()=>{
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
+sb.auth.getSession().then(({data})=>{
+  if(!data.session){location.href="index.html";return}
+  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;load();
+});
+
+/* ---------- Dados ---------- */
+async function load(){
+  const r=await Promise.all([
+    sb.from("contadores").select("*").eq("ativo",true).order("criado_em"),
+    sb.from("tarifarios").select("*").order("data_inicio"),
+    sb.from("precos_tarifario").select("*").order("escalao_min"),
+    sb.from("leituras").select("*").order("data_hora")
+  ]);
+  const e=r.find(x=>x.error);
+  if(e){erro("Não foi possível carregar os dados: "+e.error.message);return}
+  [cont,tar,pre,lei]=r.map(x=>x.data||[]);
+  const ordem={luz:0,gas:1,agua:2};cont.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
+  $("#setup").hidden=cont.length>0;
+  ["#det","#histBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
+  if(!cont.length){$("#cards").innerHTML="";return}
+  if(!cont.find(c=>c.id===sel))sel=cont[0].id;
+  draw();
+}
+
+$("#criar").onclick=async()=>{
+  $("#criar").disabled=true;
+  try{
+    for(const d of DEF){
+      const c=await sb.from("contadores").insert({tipo:d.tipo,nome:d.nome,unidade:d.unidade,fornecedor:d.fornecedor}).select().single();
+      if(c.error)throw c.error;
+      const t=await sb.from("tarifarios").insert({...d.tar,contador_id:c.data.id,data_inicio:"2020-01-01"}).select().single();
+      if(t.error)throw t.error;
+      const p=await sb.from("precos_tarifario").insert(d.precos.map(x=>({...x,tarifario_id:t.data.id})));
+      if(p.error)throw p.error;
+    }
+    erro("Contadores criados. Indica os preços da luz e do gás em «Tarifário e preços».",true);
+  }catch(e){erro("Não foi possível criar os contadores: "+e.message)}
+  $("#criar").disabled=false;load();
+};
+
+/* ---------- Cálculos ---------- */
+const leiDe=id=>lei.filter(l=>l.contador_id===id);
+function tarAt(cid,dia){
+  return tar.filter(t=>t.contador_id===cid&&t.data_inicio<=dia&&(!t.data_fim||t.data_fim>=dia))
+            .sort((a,b)=>b.data_inicio.localeCompare(a.data_inicio))[0]||null;
+}
+const precosDe=tid=>pre.filter(p=>p.tarifario_id===tid).sort((a,b)=>a.escalao_min-b.escalao_min);
+// Custo de um dia (com IVA) para um consumo médio diário "pd" na unidade do contador. null = preços por configurar.
+function custoDia(c,t,pd){
+  if(!t)return null;
+  const ps=precosDe(t.id);if(!ps.length)return null;
+  let v=0;
+  if(t.modo_calculo==="escaloes"){
+    const m=pd*30;
+    for(const p of ps){const lo=+p.escalao_min,hi=p.escalao_max==null?Infinity:+p.escalao_max;if(m>lo)v+=(Math.min(m,hi)-lo)*p.preco_unidade}
+    v=v/30;
+  }else{
+    if(!(+ps[0].preco_unidade))return null;
+    let q=pd;
+    if(c.tipo==="gas"&&c.unidade==="m3"){if(!(+t.fator_conversao))return null;q*=+t.fator_conversao}
+    v=q*ps[0].preco_unidade;
+  }
+  v+=pd*(+t.extra_unidade||0);
+  const fixo=(+t.termo_fixo_dia||0)+(+t.taxas_fixas_mes||0)*12/365;
+  return (v+fixo)*(1+(+t.iva_percent||0)/100);
+}
+// Reparte o consumo entre leituras pelos dias e agrupa por mês.
+function serie(c){
+  const L=leiDe(c.id),out=new Map();
+  for(let i=1;i<L.length;i++){
+    const a=new Date(L[i-1].data_hora).getTime(),b=new Date(L[i].data_hora).getTime(),dias=(b-a)/DIA;
+    if(dias<=0)continue;
+    const pd=(L[i].valor-L[i-1].valor)/dias;
+    let t=a;
+    while(t<b){
+      const d=new Date(t),nx=Math.min(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),b),f=(nx-t)/DIA;
+      const k=mesK(d),o=out.get(k)||{q:0,custo:0,dias:0,semPreco:false};
+      o.q+=pd*f;o.dias+=f;
+      const cd=custoDia(c,tarAt(c.id,iso(d)),pd);
+      if(cd==null)o.semPreco=true;else o.custo+=cd*f;
+      out.set(k,o);t=nx;
+    }
+  }
+  return out;
+}
+function ultimoRitmo(c){
+  const L=leiDe(c.id),n=L.length;if(n<2)return null;
+  const dias=(new Date(L[n-1].data_hora)-new Date(L[n-2].data_hora))/DIA;
+  return dias>0?(L[n-1].valor-L[n-2].valor)/dias:null;
+}
+// Média diária nos 180 dias antes da última leitura (sem contar o último intervalo).
+function mediaAnterior(c){
+  const L=leiDe(c.id),n=L.length;if(n<3)return null;
+  const fim=L[n-2],lim=new Date(fim.data_hora).getTime()-180*DIA;
+  const ini=L.slice(0,n-2).find(l=>new Date(l.data_hora).getTime()>=lim)||L[0];
+  if(ini===fim)return null;
+  const dias=(new Date(fim.data_hora)-new Date(ini.data_hora))/DIA;
+  return dias>0?(fim.valor-ini.valor)/dias:null;
+}
+function previsaoMes(c,S){
+  const pd=ultimoRitmo(c);if(pd==null)return null;
+  const L=leiDe(c.id),now=new Date(),ini=new Date(now.getFullYear(),now.getMonth(),1).getTime(),fim=new Date(now.getFullYear(),now.getMonth()+1,1).getTime();
+  const s=S.get(mesK(now))||{q:0,custo:0,semPreco:false};
+  const desde=Math.max(new Date(L[L.length-1].data_hora).getTime(),ini),resto=Math.max(0,(fim-desde)/DIA);
+  const cd=custoDia(c,tarAt(c.id,iso(now)),pd);
+  return{q:s.q+pd*resto,custo:cd==null||s.semPreco?null:s.custo+cd*resto};
+}
+function alertas(c){
+  const L=leiDe(c.id),a=[];
+  if(!L.length)return["Ainda sem leituras."];
+  const dias=(Date.now()-new Date(L[L.length-1].data_hora))/DIA;
+  if(dias>35)a.push(`Última leitura há ${Math.floor(dias)} dias.`);
+  if(L.length<2)a.push("Regista mais uma leitura para calcular o consumo.");
+  const pd=ultimoRitmo(c),m=mediaAnterior(c);
+  if(pd!=null&&m>0&&pd>m*1.3)a.push(`Consumo ${Math.round((pd/m-1)*100)}% acima da média dos últimos meses.`);
+  return a;
+}
+
+/* ---------- Desenho ---------- */
+function draw(){
+  $("#cards").innerHTML=cont.map(c=>{
+    const L=leiDe(c.id),u=L[L.length-1],pd=ultimoRitmo(c),S=serie(c),pv=previsaoMes(c,S),al=alertas(c);
+    return `<div class="card${c.id===sel?" on":""}">
+      <b>${TIPOS[c.tipo].ic} ${esc(c.nome)}</b>
+      <span>${u?`Última: <strong>${num(+u.valor,3)} ${UN(c.unidade)}</strong> · ${DF(u.data_hora)}`:"Sem leituras"}</span>
+      ${pd!=null?`<span style="display:block">Média recente: ${num(pd,2)} ${UN(c.unidade)}/dia</span>`:""}
+      ${pv?`<span style="display:block">Previsão deste mês: ${num(pv.q,1)} ${UN(c.unidade)} · <strong>${pv.custo==null?"configura os preços":eur(pv.custo)}</strong></span>`:""}
+      ${al.map(x=>`<span class="alerta">${esc(x)}</span>`).join("")}
+      <div style="display:flex;gap:6px;margin-top:10px"><button class="add" data-reg="${c.id}" type="button" style="flex:1;padding:9px">Registar leitura</button><button class="sm" data-ver="${c.id}" type="button">Ver</button></div>
+    </div>`}).join("");
+  drawDet();drawHist();drawTar();
+}
+function drawDet(){
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  $("#tabs").innerHTML=cont.map(x=>`<button role="tab" aria-selected="${x.id===sel}" data-ver="${x.id}">${TIPOS[x.tipo].ic} ${esc(x.nome)}</button>`).join("");
+  $("#modo").querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.m===modo));
+  const S=serie(c),now=new Date(),u=UN(c.unidade),cu=modo==="custo";
+  const val=o=>!o?null:cu?(o.semPreco?null:o.custo):o.q;
+  const fmt=v=>cu?eur(v):num(v,1)+" "+u;
+  const meses=[];for(let i=11;i>=0;i--)meses.push(new Date(now.getFullYear(),now.getMonth()-i,1));
+  const pv=previsaoMes(c,S);
+  const vals=meses.map((d,i)=>i===11&&pv?(cu?pv.custo:pv.q):val(S.get(mesK(d))));
+  const passado=val(S.get(mesK(meses[10]))),anoAnt=val(S.get(mesK(new Date(now.getFullYear()-1,now.getMonth(),1))));
+  const atual=vals[11];
+  const pct=(a,b)=>a!=null&&b>0?` <small class="${a>b?"out":"in"}">${a>b?"+":""}${Math.round((a/b-1)*100)}%</small>`:"";
+  $("#resumo").innerHTML=`<div><span>Este mês (previsão)</span><b>${fmt(atual)}</b></div><div><span>Mês passado</span><b>${fmt(passado)}</b></div><div><span>Há um ano</span><b>${fmt(anoAnt)}${pct(atual,anoAnt)}</b></div>`;
+  const mx=Math.max(...vals.map(v=>v||0),0);
+  $("#chart").innerHTML=mx?meses.map((d,i)=>{
+    const v=vals[i],h=v?Math.max(2,v/mx*100):0;
+    return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span></div>`}).join(""):`<p class="empty">Precisas de pelo menos duas leituras para ver o gráfico.</p>`;
+  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
+}
+function drawHist(){
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  const L=leiDe(c.id),u=UN(c.unidade);
+  const rows=L.map((l,i)=>{
+    const p=L[i-1],q=p?l.valor-p.valor:null,dias=p?(new Date(l.data_hora)-new Date(p.data_hora))/DIA:null;
+    return `<div class="row"><span><strong>${num(+l.valor,3)} ${u}</strong> <small>${DF(l.data_hora)}</small>${q!=null?`<small style="display:block">+${num(q,3)} ${u} em ${num(dias,1)} dias (${num(q/dias,2)} ${u}/dia)</small>`:""}${l.nota?`<small style="display:block">${esc(l.nota)}</small>`:""}</span><span>${l.foto_path?`<button class="sm" data-foto="${l.id}" type="button">Foto</button> `:""}<button class="sm" data-del="${l.id}" type="button">Apagar</button></span></div>`;
+  }).reverse();
+  $("#hist").innerHTML=rows.length?rows.slice(0,30).join("")+(rows.length>30?`<p class="hint">A mostrar as 30 leituras mais recentes de ${rows.length}.</p>`:""):`<p class="empty">Ainda não há leituras de ${esc(c.nome)}.</p>`;
+}
+
+/* ---------- Eventos ---------- */
+document.addEventListener("click",async e=>{
+  const d=e.target.dataset||{};
+  if(d.ver){sel=d.ver;draw();if(e.target.closest("#cards"))$("#det").scrollIntoView({behavior:"smooth"});return}
+  if(d.m){modo=d.m;drawDet();return}
+  if(d.reg){abrirReg(d.reg);return}
+  if(d.foto){
+    const l=lei.find(x=>x.id===d.foto);if(!l)return;
+    const w=window.open("","_blank");
+    const{data,error}=await sb.storage.from("contadores").createSignedUrl(l.foto_path,120);
+    if(error||!data){if(w)w.close();erro("Não foi possível abrir a foto: "+(error?error.message:""));return}
+    if(w)w.location=data.signedUrl;else location.href=data.signedUrl;
+    return;
+  }
+  if(d.del){
+    const l=lei.find(x=>x.id===d.del);if(!l)return;
+    if(!confirm("Apagar a leitura de "+DF(l.data_hora)+"?"))return;
+    const r=await sb.from("leituras").delete().eq("id",l.id);
+    if(r.error){erro("Não foi possível apagar: "+r.error.message);return}
+    if(l.foto_path)await sb.storage.from("contadores").remove([l.foto_path]);
+    load();
+  }
+});
+
+/* ---------- Registar leitura ---------- */
+const agoraLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,16)};
+function abrirReg(cid){
+  $("#rCont").innerHTML=cont.map(c=>`<option value="${c.id}">${TIPOS[c.tipo].ic} ${esc(c.nome)} (${UN(c.unidade)})</option>`).join("");
+  $("#rCont").value=cid;$("#reg").reset();$("#rCont").value=cid;$("#rData").value=agoraLocal();
+  $("#regBox").hidden=false;anterior();$("#regBox").scrollIntoView({behavior:"smooth"});setTimeout(()=>$("#rVal").focus(),300);
+}
+function anterior(){
+  const c=cont.find(x=>x.id===$("#rCont").value),L=c?leiDe(c.id):[],u=L[L.length-1];
+  $("#rAnt").textContent=u?`Leitura anterior: ${num(+u.valor,3)} ${UN(c.unidade)} em ${DF(u.data_hora)}.`:"Primeira leitura deste contador.";
+}
+$("#rCont").onchange=anterior;
+$("#rCancel").onclick=()=>{$("#regBox").hidden=true};
+async function comprimir(f){
+  try{
+    const bmp=await createImageBitmap(f),s=Math.min(1,1600/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");
+    cv.width=Math.round(bmp.width*s);cv.height=Math.round(bmp.height*s);cv.getContext("2d").drawImage(bmp,0,0,cv.width,cv.height);
+    return await new Promise(r=>cv.toBlob(b=>r(b||f),"image/jpeg",.8));
+  }catch(_){return f}
+}
+$("#reg").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const cid=$("#rCont").value,c=cont.find(x=>x.id===cid),valor=Number($("#rVal").value),quando=new Date($("#rData").value);
+  if(!c||!isFinite(valor)||isNaN(quando)){erro("Verifica o valor e a data.");return}
+  if(quando.getTime()>Date.now()+5*60000){erro("A data da leitura não pode ser no futuro.");return}
+  const L=leiDe(cid),ant=L.filter(l=>new Date(l.data_hora)<quando).pop(),dep=L.find(l=>new Date(l.data_hora)>quando);
+  if(ant&&valor<+ant.valor){erro(`A leitura não pode ser menor que a anterior (${num(+ant.valor,3)}).`);return}
+  if(dep&&valor>+dep.valor){erro(`A leitura não pode ser maior que a seguinte (${num(+dep.valor,3)} em ${DF(dep.data_hora)}).`);return}
+  const ref=mediaAnterior(c)??ultimoRitmo(c);
+  if(ant&&ref>0){
+    const dias=(quando-new Date(ant.data_hora))/DIA,pd=dias>0?(valor-ant.valor)/dias:0;
+    if(pd>ref*3&&!confirm(`Isto dá ${num(pd,2)} ${UN(c.unidade)}/dia, mais do triplo do habitual (${num(ref,2)}). Confirmas a leitura?`))return;
+  }
+  $("#rSave").disabled=true;
+  let path=null;
+  const f=$("#rFoto").files[0];
+  if(f){
+    path=`${user.id}/${cid}/${Date.now()}.jpg`;
+    const up=await sb.storage.from("contadores").upload(path,await comprimir(f),{contentType:"image/jpeg"});
+    if(up.error){$("#rSave").disabled=false;erro("Não foi possível enviar a foto: "+up.error.message);return}
+  }
+  const r=await sb.from("leituras").insert({contador_id:cid,valor,data_hora:quando.toISOString(),foto_path:path,nota:$("#rNota").value.trim()||null});
+  $("#rSave").disabled=false;
+  if(r.error){
+    if(path)await sb.storage.from("contadores").remove([path]);
+    erro(r.error.code==="23505"?"Já existe uma leitura deste contador nessa data e hora.":"Não foi possível guardar: "+r.error.message);return;
+  }
+  $("#regBox").hidden=true;erro("Leitura guardada.",true);sel=cid;load();
+});
+
+/* ---------- Tarifário ---------- */
+function linhaEsc(p){
+  return `<div class="escl"><input type="number" step="any" min="0" placeholder="de" value="${p?p.escalao_min:""}" aria-label="De (m³)"><span>a</span><input type="number" step="any" min="0" placeholder="sem limite" value="${p&&p.escalao_max!=null?p.escalao_max:""}" aria-label="Até (m³)"><span>m³</span><input type="number" step="any" min="0" placeholder="€/m³" value="${p?p.preco_unidade:""}" aria-label="Preço €/m³"><button class="sm" type="button" data-escdel>✕</button></div>`;
+}
+$("#escAdd").onclick=()=>{
+  const rows=[...$("#esc").querySelectorAll(".escl")],last=rows[rows.length-1];
+  const ini=last?last.querySelectorAll("input")[1].value:"0";
+  $("#esc").insertAdjacentHTML("beforeend",linhaEsc({escalao_min:ini||"",escalao_max:null,preco_unidade:""}));
+};
+$("#esc").addEventListener("click",e=>{if(e.target.dataset.escdel!==undefined)e.target.closest(".escl").remove()});
+function drawTar(){
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  const t=tar.filter(x=>x.contador_id===c.id&&!x.data_fim).pop()||null,ps=t?precosDe(t.id):[];
+  const ag=c.tipo==="agua",gs=c.tipo==="gas";
+  $("#tNome").value=t?t.nome:"";$("#tDesde").value=t?t.data_inicio:iso(new Date());
+  $("#tIva").value=t?+t.iva_percent:23;$("#tFixo").value=t&&+t.termo_fixo_dia?+t.termo_fixo_dia:"";
+  $("#tMes").value=t&&+t.taxas_fixas_mes?+t.taxas_fixas_mes:"";$("#tFator").value=t&&t.fator_conversao?+t.fator_conversao:"";
+  $("#tExtra").value=t&&+t.extra_unidade?+t.extra_unidade:"";
+  $("#tPreco").value=!ag&&ps[0]&&+ps[0].preco_unidade?+ps[0].preco_unidade:"";
+  $("#wFator").hidden=!gs;$("#wPreco").hidden=ag;$("#wExtra").hidden=!ag;$("#wEsc").hidden=!ag;
+  $("#tPreco").required=!ag;$("#tFator").required=gs;
+  $("#esc").innerHTML=ag?(ps.length?ps:[{escalao_min:0,escalao_max:null,preco_unidade:""}]).map(linhaEsc).join(""):"";
+  $("#tAjuda").textContent=ag
+    ?"Os escalões são por mês. Na fatura da AdRA, a tarifa fixa de abastecimento vai em «Taxas fixas (€/mês)»; o saneamento variável vai em «Saneamento e outras tarifas»."
+    :gs?"Na fatura do gás o consumo aparece em m³ e é convertido em kWh com o fator de conversão. Copia da fatura o preço por kWh, o termo fixo diário e o fator."
+       :"Copia da fatura o preço por kWh e o termo fixo diário da potência (valores sem IVA).";
+  $("#tSave").textContent=t?"Guardar tarifário":"Criar tarifário";
+  const hist=tar.filter(x=>x.contador_id===c.id).sort((a,b)=>b.data_inicio.localeCompare(a.data_inicio));
+  $("#tHist").innerHTML=hist.length>1?`<p class="hint" style="margin-top:10px">Histórico: ${hist.map(x=>esc(x.nome)+" ("+x.data_inicio+(x.data_fim?" a "+x.data_fim:" até hoje")+")").join(" · ")}</p>`:"";
+  $("#tMsg").textContent="";
+}
+const tm=(t,c)=>{$("#tMsg").textContent=t||"";$("#tMsg").className="msg"+(c?" "+c:"")};
+$("#tf").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  const ag=c.tipo==="agua",gs=c.tipo==="gas",n=id=>{const v=$(id).value;return v===""?0:Number(v)};
+  let precos;
+  if(ag){
+    precos=[...$("#esc").querySelectorAll(".escl")].map(r=>{const i=r.querySelectorAll("input");return{escalao_min:Number(i[0].value||0),escalao_max:i[1].value===""?null:Number(i[1].value),preco_unidade:Number(i[2].value)}}).filter(p=>isFinite(p.preco_unidade)&&p.preco_unidade>0);
+    if(!precos.length){tm("Indica pelo menos um escalão com preço.","err");return}
+    precos.sort((a,b)=>a.escalao_min-b.escalao_min);
+    if(precos.some(p=>p.escalao_max!=null&&p.escalao_max<=p.escalao_min)){tm("Em cada escalão o «a» tem de ser maior que o «de».","err");return}
+  }else{
+    if(!(n("#tPreco")>0)){tm("Indica o preço por kWh.","err");return}
+    if(gs&&!(n("#tFator")>0)){tm("Indica o fator de conversão (vem na fatura do gás).","err");return}
+    precos=[{escalao_min:0,escalao_max:null,preco_unidade:n("#tPreco")}];
+  }
+  const row={contador_id:c.id,nome:$("#tNome").value.trim(),modo_calculo:ag?"escaloes":"simples",iva_percent:n("#tIva"),
+    termo_fixo_dia:n("#tFixo"),taxas_fixas_mes:n("#tMes"),fator_conversao:gs?n("#tFator"):null};
+  if(ag)row.extra_unidade=n("#tExtra");
+  const desde=$("#tDesde").value,atual=tar.filter(x=>x.contador_id===c.id&&!x.data_fim).pop();
+  $("#tSave").disabled=true;
+  try{
+    let tid;
+    if(atual&&atual.data_inicio===desde){
+      const u=await sb.from("tarifarios").update(row).eq("id",atual.id);if(u.error)throw u.error;
+      const d=await sb.from("precos_tarifario").delete().eq("tarifario_id",atual.id);if(d.error)throw d.error;
+      tid=atual.id;
+    }else{
+      if(atual&&desde<=atual.data_inicio)throw new Error(`a data tem de ser posterior a ${atual.data_inicio} (início do tarifário atual). Para corrigir o atual, mantém essa data.`);
+      if(atual){
+        const fim=new Date(desde+"T12:00:00");fim.setDate(fim.getDate()-1);
+        const u=await sb.from("tarifarios").update({data_fim:iso(fim)}).eq("id",atual.id);if(u.error)throw u.error;
+      }
+      const ins=await sb.from("tarifarios").insert({...row,data_inicio:desde}).select().single();if(ins.error)throw ins.error;
+      tid=ins.data.id;
+    }
+    const p=await sb.from("precos_tarifario").insert(precos.map(x=>({...x,tarifario_id:tid})));if(p.error)throw p.error;
+    await load();tm(atual&&atual.data_inicio!==desde?"Novo tarifário guardado; o anterior fica no histórico.":"Tarifário guardado.","ok");
+  }catch(err){tm("Não foi possível guardar: "+err.message,"err");load()}
+  $("#tSave").disabled=false;
+});
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
