@@ -198,7 +198,26 @@ const D=s=>parse(s).toLocaleDateString(LOC,{weekday:"short",day:"numeric",month:
 const DL=s=>parse(s).toLocaleDateString(LOC,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
 const cap=t=>t.charAt(0).toUpperCase()+t.slice(1);
 const erro=(el,t,ok)=>{el.textContent=t||"";el.className="msg"+(t?(ok?" ok":" err"):"")};
-const PAL=["#0e7a6b","#b23a48","#2f6fd1","#d98a00","#7a4fc4","#c2559a","#5b7a2e","#8a5a3b"];
+const PAL=["#0e7a6b","#b23a48","#2f6fd1","#d98a00","#7a4fc4","#c2559a","#5b7a2e","#8a5a3b",
+"#e8590c","#0b7285","#364fc7","#9c36b5","#2b8a3e","#c92a2a","#f08c00","#1098ad",
+"#5f3dc4","#a61e4d","#66a80f","#6d4c41","#495057","#e64980","#1c7ed6","#862e9c"];
+/* ---------- Feriados nacionais (calculados no próprio browser, sem serviços externos) ---------- */
+const FER_ON=()=>{try{return localStorage.getItem("cal_feriados")!=="0"}catch(_){return true}};
+let verFer=FER_ON();
+const _fc={};
+function feriados(y){
+  if(_fc[y])return _fc[y];
+  const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),
+    h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),
+    mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1,pas=new Date(y,mes-1,dia),M={};
+  const put=(d,n)=>{M[iso(d)]=n};
+  [[0,1,"Ano Novo"],[3,25,"Dia da Liberdade"],[4,1,"Dia do Trabalhador"],[5,10,"Dia de Portugal"],[7,15,"Assunção de Nossa Senhora"],
+   [9,5,"Implantação da República"],[10,1,"Dia de Todos os Santos"],[11,1,"Restauração da Independência"],[11,8,"Imaculada Conceição"],[11,25,"Natal"]]
+   .forEach(([mm,dd,n])=>put(new Date(y,mm,dd),n));
+  put(addD(pas,-2),"Sexta-feira Santa");put(pas,"Páscoa");put(addD(pas,60),"Corpo de Deus");put(addD(pas,-47),"Carnaval (tolerância)");
+  return _fc[y]=M;
+}
+function feriadosEm(de,ate){const L=[];for(let y=de.getFullYear();y<=ate.getFullYear();y++){const M=feriados(y);Object.keys(M).forEach(d=>{if(d>=iso(de)&&d<=iso(ate))L.push({h:M[d],d})})}return L}
 const TIPOS={consulta:"🩺 Consulta",atividade:"⚽ Atividade",aniversario:"🎂 Aniversário",escola:"🏫 Escola",reuniao:"👥 Reunião",outro:"📌 Outro"};
 const RP={nao:"",semanal:"todas as semanas",mensal:"todos os meses",anual:"todos os anos"};
 const AV={0:"à hora do evento",15:"15 minutos antes",60:"1 hora antes",180:"3 horas antes",1440:"1 dia antes",2880:"2 dias antes"};
@@ -224,7 +243,8 @@ async function init(){
 async function load(){
   const[a,b]=await Promise.all([sb.from("familia_pessoas").select("*").order("criado_em"),sb.from("eventos").select("*").order("data")]);
   if(a.error||b.error){erro($("#msg"),"Não foi possível carregar: "+(a.error||b.error).message+". Confirma que correste o setup-v15.sql.");return}
-  erro($("#msg"),"");pessoas=a.data||[];evs=b.data||[];draw();
+  erro($("#msg"),"");pessoas=a.data||[];evs=b.data||[];cor=PAL.find(c=>!pessoas.some(p=>(p.cor||"").toLowerCase()===c))||PAL[0];
+  $("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)));draw();
 }
 
 /* ---------- Ocorrências (repetições) ---------- */
@@ -249,28 +269,30 @@ const corDe=e=>(pes(e.pessoa_id)||{}).cor||"var(--mute)";
 const visivel=e=>!oculto.has(e.pessoa_id||"_");
 function noIntervalo(de,ate){                 // [{e,d}] ordenado
   const L=[];evs.filter(visivel).forEach(e=>ocorrencias(e,de,ate).forEach(d=>L.push({e,d})));
-  return L.sort((x,y)=>x.d.localeCompare(y.d)||(x.e.hora||"").localeCompare(y.e.hora||""));
+  if(verFer)feriadosEm(de,ate).forEach(o=>L.push(o));
+  return L.sort((x,y)=>x.d.localeCompare(y.d)||((x.e&&x.e.hora)||"").localeCompare((y.e&&y.e.hora)||""));
 }
 
 /* ---------- Ecrã ---------- */
 function draw(){drawChips();drawCal();drawDia();drawProx();drawPessoas();drawSel()}
 function drawChips(){
   const todos=[...pessoas.map(p=>({id:p.id,nome:p.nome,cor:p.cor})),{id:"_",nome:"Toda a família",cor:""}];
-  $("#chips").innerHTML=todos.map(p=>`<button type="button" class="chip" data-p="${p.id}" aria-pressed="${!oculto.has(p.id)}" style="${p.cor?`--c:${p.cor}`:""}"><i></i>${esc(p.nome)}</button>`).join("");
+  $("#chips").innerHTML=todos.map(p=>`<button type="button" class="chip" data-p="${p.id}" aria-pressed="${!oculto.has(p.id)}" style="${p.cor?`--c:${p.cor}`:""}"><i></i>${esc(p.nome)}</button>`).join("")+`<button type="button" class="chip" data-fer="1" aria-pressed="${verFer}" style="--c:#c92a2a"><i></i>Feriados</button>`;
 }
 function drawCal(){
   const y=mes.getFullYear(),m=mes.getMonth(),dim=new Date(y,m+1,0).getDate(),off=(new Date(y,m,1).getDay()+6)%7,hoje=iso(new Date());
   $("#calLbl").textContent=cap(mes.toLocaleDateString(LOC,{month:"long",year:"numeric"}));
-  const mp={};noIntervalo(new Date(y,m,1),new Date(y,m,dim)).forEach(o=>(mp[o.d]=mp[o.d]||[]).push(o.e));
+  const mp={},fm={};noIntervalo(new Date(y,m,1),new Date(y,m,dim)).forEach(o=>{if(o.h)fm[o.d]=o.h;else(mp[o.d]=mp[o.d]||[]).push(o.e)});
   let h=["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(x=>`<b class="h">${x}</b>`).join("");
   for(let i=0;i<off;i++)h+="<span></span>";
   for(let d=1;d<=dim;d++){
     const k=iso(new Date(y,m,d)),L=mp[k]||[];
-    h+=`<button type="button" data-dia="${k}" class="${diaSel===k?"sel":""}" ${k===hoje?'style="border-color:var(--in)"':""} aria-label="${DL(k)}: ${L.length}"><span>${d}</span><span class="dots">${L.slice(0,6).map(e=>`<i style="--c:${corDe(e)}"></i>`).join("")}</span></button>`;
+    h+=`<button type="button" data-dia="${k}" class="${diaSel===k?"sel":""}" ${k===hoje?'style="border-color:var(--in)"':""} ${fm[k]?`title="${esc(fm[k])}"`:""} aria-label="${DL(k)}: ${L.length}${fm[k]?", "+esc(fm[k]):""}"><span ${fm[k]?'style="color:var(--out);font-weight:700"':""}>${d}</span><span class="dots">${L.slice(0,6).map(e=>`<i style="--c:${corDe(e)}"></i>`).join("")}</span></button>`;
   }
   $("#cal").innerHTML=h;
 }
 function linha(o,hoje,comData){
+  if(o.h)return `<div class="ev"><span class="bar" style="--c:var(--out)"></span><span class="hr">Feriado</span><span class="tt"><b>🎌 ${esc(o.h)}</b>${comData?`<small>${D(o.d)}</small>`:""}</span></div>`;
   const e=o.e,p=pes(e.pessoa_id),b=parse(e.data),idade=e.tipo==="aniversario"&&e.repete==="anual"?parse(o.d).getFullYear()-b.getFullYear():0;
   const meta=[comData?D(o.d):"",p?esc(p.nome):"Toda a família",TIPOS[e.tipo].replace(/^\S+\s/,""),e.local?esc(e.local):"",idade>0?idade+" anos":"",RP[e.repete]||"",e.aviso_min!=null?"aviso "+AV[e.aviso_min]:""].filter(Boolean).join(", ");
   return `<div class="ev"><span class="bar" style="--c:${corDe(e)}"></span><span class="hr">${e.hora?e.hora.slice(0,5):"Dia todo"}</span><span class="tt"><b>${TIPOS[e.tipo].split(" ")[0]} ${esc(e.titulo)}</b><small>${meta}</small>${e.descricao?`<small>${esc(e.descricao)}</small>`:""}</span><span class="bt"><button class="sm" data-edt="${e.id}">Editar</button> <button class="sm" data-del="${e.id}">Apagar</button></span></div>`;
@@ -292,7 +314,8 @@ function drawSel(){
 function drawPessoas(){
   $("#pessoas").innerHTML=pessoas.length?pessoas.map(p=>`<div class="pes"><input type="color" value="${p.cor}" data-pc="${p.id}" aria-label="Cor de ${esc(p.nome)}"><b>${esc(p.nome)}</b><button class="sm" data-pr="${p.id}">Renomear</button><button class="sm" data-pd="${p.id}">Apagar</button></div>`).join(""):'<p class="empty">Adiciona as pessoas da família para atribuir uma cor a cada uma.</p>';
 }
-$("#chips").addEventListener("click",e=>{const b=e.target.closest("button[data-p]");if(!b)return;const id=b.dataset.p;oculto.has(id)?oculto.delete(id):oculto.add(id);draw()});
+$("#chips").addEventListener("click",e=>{const f=e.target.closest("button[data-fer]");if(f){verFer=!verFer;try{localStorage.setItem("cal_feriados",verFer?"1":"0")}catch(_){}draw();return}
+  const b=e.target.closest("button[data-p]");if(!b)return;const id=b.dataset.p;oculto.has(id)?oculto.delete(id):oculto.add(id);draw()});
 $("#cal").addEventListener("click",e=>{const b=e.target.closest("button[data-dia]");if(!b)return;diaSel=b.dataset.dia;if(!editId)$("#data").value=diaSel;drawCal();drawDia()});
 $("#cPrev").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()-1,1);drawCal()};
 $("#cNext").onclick=()=>{mes=new Date(mes.getFullYear(),mes.getMonth()+1,1);drawCal()};
@@ -338,7 +361,7 @@ $("#fp").addEventListener("submit",async e=>{
   e.preventDefault();const nome=$("#pnome").value.trim();if(!nome)return;
   const{error}=await sb.from("familia_pessoas").insert({nome,cor});
   if(error){erro($("#pmsg"),/duplicate|unique/i.test(error.message)?"Já existe uma pessoa com esse nome.":"Não foi possível guardar: "+error.message);return}
-  erro($("#pmsg"),"");$("#pnome").value="";cor=PAL[(PAL.indexOf(cor)+1)%PAL.length];
+  erro($("#pmsg"),"");$("#pnome").value="";
   $("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)));load();
 });
 $("#pessoas").addEventListener("change",async e=>{const id=e.target.dataset.pc;if(!id)return;const r=await sb.from("familia_pessoas").update({cor:e.target.value}).eq("id",id);if(r.error)alert(r.error.message);load()});
