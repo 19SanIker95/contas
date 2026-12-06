@@ -205,12 +205,27 @@ function draw(){
 }
 
 /* ---------- Carregar e extrair com o Claude ---------- */
+// Chama a extração da fatura e repete quando o serviço de IA está sobrecarregado ou a ligação falha.
+async function extrairComRetry(b64,aviso){
+  const esperas=[4000,10000,20000];
+  for(let i=0;;i++){
+    let msg;
+    try{
+      const{data,error}=await sb.functions.invoke("extrair-fatura",{body:{pdf_base64:b64}});
+      if(!error)return data;
+      msg=error.message;try{msg=(await error.context.json()).erro||msg}catch(_){}
+    }catch(e){msg=e.message||String(e)}
+    const temporario=/high demand|overload|rate limit|too many|529|503|502|504|timeout|timed out|failed to fetch|network|load failed|fetch/i.test(msg||"");
+    if(!temporario||i>=esperas.length)throw new Error(temporario?"o serviço de leitura de faturas está ocupado; tenta mais tarde.":msg);
+    if(aviso)aviso(`Serviço ocupado, nova tentativa daqui a ${esperas[i]/1000}s (${i+1}/${esperas.length})…`);
+    await new Promise(r=>setTimeout(r,esperas[i]));
+  }
+}
 async function processar(file){
   if(file.type!=="application/pdf")throw new Error("não é um PDF.");
   if(file.size>4*1024*1024)throw new Error("o PDF tem mais de 4 MB.");
   const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(new Error("falha a ler o ficheiro."));r.readAsDataURL(file)});
-  const{data,error}=await sb.functions.invoke("extrair-fatura",{body:{pdf_base64:b64}});
-  if(error){let m=error.message;try{m=(await error.context.json()).erro||m}catch(_){}throw new Error(m)}
+  const data=await extrairComRetry(b64,t=>say(file.name+": "+t));
   const x=(data&&data.dados)||{},total=num(x.total);
   if(!(total>0))throw new Error("não consegui ler o total a pagar.");
   const tipo=MAPA[x.tipo]?x.tipo:"outro",forn=String(x.fornecedor||"").trim().slice(0,60)||null,nf=x.numero_fatura?String(x.numero_fatura).slice(0,40):null;
