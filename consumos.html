@@ -200,6 +200,17 @@ input[readonly]{opacity:.8}
       <p class="msg" id="tMsg" role="status"></p>
       <div id="tHist"></div>
     </details>
+    <details id="lemDet" style="margin-top:10px">
+      <summary class="link">Lembrete de leitura</summary>
+      <form id="lf" style="margin-top:12px">
+        <div><label for="lDias">Dias do mês (separados por vírgula)</label><input id="lDias" placeholder="ex.: 17, 20" inputmode="numeric"></div>
+        <div><label for="lHora">Hora</label><input id="lHora" type="time" value="09:00"></div>
+        <div class="full"><label for="lNota">Nota no aviso (opcional)</label><input id="lNota" maxlength="200" placeholder="ex.: Comunica a leitura à EDP entre os dias 18 e 23."></div>
+        <p class="full hint">O aviso chega por email e/ou telemóvel, com as definições de alertas da To Do List. Se já registaste uma leitura desde o primeiro dia de aviso do mês, os seguintes não são enviados.</p>
+        <button class="add" type="submit" id="lSave">Guardar lembrete</button>
+      </form>
+      <p class="msg" id="lMsg" role="status"></p>
+    </details>
   </section>
 </div>
 </main>
@@ -648,7 +659,20 @@ function drawTar(){
   const hist=tar.filter(x=>x.contador_id===c.id).sort((a,b)=>b.data_inicio.localeCompare(a.data_inicio));
   $("#tHist").innerHTML=hist.length>1?`<p class="hint" style="margin-top:10px">Histórico: ${hist.map(x=>esc(x.nome)+" ("+x.data_inicio+(x.data_fim?" a "+x.data_fim:" até hoje")+")").join(" · ")}</p>`:"";
   $("#tMsg").textContent="";
+  $("#lDias").value=(c.lembrete_dias||[]).join(", ");$("#lHora").value=(c.lembrete_hora||"09:00").slice(0,5);$("#lNota").value=c.lembrete_nota||"";$("#lMsg").textContent="";
 }
+$("#lf").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  const lm=(t,k)=>{$("#lMsg").textContent=t;$("#lMsg").className="msg "+k};
+  const txt=$("#lDias").value.trim(),dias=txt?[...new Set(txt.split(/[\s,;]+/).filter(Boolean).map(Number))].sort((a,b)=>a-b):[];
+  if(dias.some(d=>!Number.isInteger(d)||d<1||d>28)){lm("Os dias têm de ser números entre 1 e 28.","err");return}
+  $("#lSave").disabled=true;
+  const r=await sb.from("contadores").update({lembrete_dias:dias.length?dias:null,lembrete_hora:$("#lHora").value||"09:00",lembrete_nota:$("#lNota").value.trim()||null,lembrete_ultimo:null}).eq("id",c.id);
+  $("#lSave").disabled=false;
+  if(r.error){lm(/lembrete/.test(r.error.message)?"Falta correr a parte 5 do setup-consumos.sql no Supabase.":"Não foi possível guardar: "+r.error.message,"err");return}
+  await load();lm(dias.length?`Lembrete guardado: dia${dias.length>1?"s":""} ${dias.join(" e ")} de cada mês.`:"Lembrete desligado.","ok");
+});
 const tm=(t,c)=>{$("#tMsg").textContent=t||"";$("#tMsg").className="msg"+(c?" "+c:"")};
 $("#tf").addEventListener("submit",async e=>{
   e.preventDefault();

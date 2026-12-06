@@ -156,3 +156,75 @@ alter table public.tarifarios add column if not exists extra_unidade numeric(10,
 
 -- ================= PARTE 4: luz com 3 registos (1.8.1, 1.8.2, 1.8.3) ============
 alter table public.leituras add column if not exists parciais jsonb;
+
+-- ================= PARTE 5: lembretes de leitura (email / ntfy) ==================
+-- Usa as mesmas definições de alertas (alertas_config) e a chave do Resend da To Do List.
+alter table public.contadores add column if not exists lembrete_dias  int[];             -- dias do mês, ex.: {17,20}
+alter table public.contadores add column if not exists lembrete_hora  time not null default '09:00';
+alter table public.contadores add column if not exists lembrete_nota  text;              -- ex.: janela da EDP
+alter table public.contadores add column if not exists lembrete_ultimo date;             -- último dia em que avisou
+
+create or replace function public.enviar_lembretes_leituras() returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  k record; c record; chave text; agora timestamp; hoje date; primeiro int; desde timestamptz;
+  titulo text; txt text; html text;
+begin
+  select decrypted_secret into chave from vault.decrypted_secrets where name = 'resend_api_key';
+  agora := now() at time zone 'Europe/Lisbon';
+  hoje := agora::date;
+  for k in
+    select * from public.contadores
+    where ativo and lembrete_dias is not null
+      and extract(day from hoje)::int = any(lembrete_dias)
+      and agora::time >= lembrete_hora
+      and lembrete_ultimo is distinct from hoje
+  loop
+    -- Se já houve leitura desde o primeiro lembrete deste mês, não volta a avisar.
+    select min(d) into primeiro from unnest(k.lembrete_dias) d;
+    desde := (date_trunc('month', hoje) + make_interval(days => primeiro - 1)) at time zone 'Europe/Lisbon';
+    if exists (select 1 from public.leituras l where l.contador_id = k.id and l.data_hora >= desde) then
+      update public.contadores set lembrete_ultimo = hoje where id = k.id; continue;
+    end if;
+
+    select * into c from public.alertas_config where user_id = k.user_id;
+    if not found or not (c.canal_email or c.canal_push) then continue; end if;
+
+    titulo := 'Leitura do contador: ' || k.nome;
+    txt := 'Está na altura de fazer a leitura do contador «' || k.nome || '» e registá-la em Consumos da casa.'
+        || case when coalesce(k.lembrete_nota, '') <> '' then E'\n\n' || k.lembrete_nota else '' end;
+    html := '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;border:1px solid #cdd8d2;border-radius:12px;color:#17262f">'
+      || '<p style="margin:0 0 4px;color:#5d6e75;font-size:13px">Consumos da casa</p>'
+      || '<h2 style="margin:0 0 12px">' || public.esc_html(titulo) || '</h2>'
+      || '<p style="margin:0;font-size:15px">Está na altura de fazer a leitura e registá-la na app.</p>'
+      || case when coalesce(k.lembrete_nota, '') <> '' then '<p style="margin:12px 0 0;font-size:15px"><b>' || public.esc_html(k.lembrete_nota) || '</b></p>' else '' end
+      || '</div>';
+
+    if c.canal_email and c.email is not null and chave is not null then
+      perform net.http_post(
+        url := 'https://api.resend.com/emails',
+        headers := jsonb_build_object('Authorization', 'Bearer ' || chave, 'Content-Type', 'application/json'),
+        body := jsonb_build_object('from', 'Consumos <onboarding@resend.dev>', 'to', jsonb_build_array(c.email),
+                 'subject', titulo, 'text', txt, 'html', html));
+    end if;
+    if c.canal_push and c.ntfy_topic is not null then
+      perform net.http_post(
+        url := 'https://ntfy.sh',
+        body := jsonb_build_object('topic', c.ntfy_topic, 'title', titulo,
+                 'message', 'Faz a leitura e regista-a na app.' || case when coalesce(k.lembrete_nota, '') <> '' then ' ' || k.lembrete_nota else '' end,
+                 'priority', 4, 'tags', jsonb_build_array('bar_chart')));
+    end if;
+    update public.contadores set lembrete_ultimo = hoje where id = k.id;
+  end loop;
+end $$;
+
+revoke execute on function public.enviar_lembretes_leituras() from public, anon, authenticated;
+
+select cron.unschedule('lembretes-leituras') where exists (select 1 from cron.job where jobname = 'lembretes-leituras');
+select cron.schedule('lembretes-leituras', '*/15 * * * *', $$select public.enviar_lembretes_leituras()$$);
+
+-- Gás natural: avisar nos dias 17 e 20 (a EDP aceita a leitura entre os dias 18 e 23).
+update public.contadores
+   set lembrete_dias = '{17,20}',
+       lembrete_nota = 'Comunica a leitura do gás à EDP entre os dias 18 e 23.'
+ where tipo = 'gas' and lembrete_dias is null;
