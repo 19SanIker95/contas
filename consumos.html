@@ -94,6 +94,11 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .chart .b span{font-size:.68rem;color:var(--mute);margin-top:4px;text-transform:capitalize}
 .sum small{font-size:.8rem;font-weight:700}
 .escl{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.cmpg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
+.cmpg div{background:var(--bg);border-radius:9px;padding:6px 8px}
+.cmpg span{display:block;font-size:.72rem;color:var(--mute)}
+.cmpg b{font-size:.95rem}
+.aviso{display:block;font-size:.82rem;color:#c58a1b;margin-top:4px}
 .escl span{font-size:.8rem;color:var(--mute)}
 #modo button{padding:6px 4px;font-size:.88rem}
 </style>
@@ -151,6 +156,12 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
     <div id="hist"></div>
   </section>
 
+  <section id="fatBox" hidden style="margin-top:16px">
+    <h2>Faturas reais vs estimativa</h2>
+    <p class="hint" id="fatResumo" style="margin-bottom:8px"></p>
+    <div id="fatList"></div>
+  </section>
+
   <section id="tarBox" hidden style="margin-top:16px">
     <details id="tarDet">
       <summary class="link">Tarifário e preços</summary>
@@ -202,7 +213,7 @@ const DIA=86400000;
 const TIPOS={luz:{ic:"⚡"},gas:{ic:"🔥"},agua:{ic:"💧"}};
 const UN=u=>u==="m3"?"m³":u;
 const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
-let user=null,cont=[],tar=[],pre=[],lei=[],sel=null,modo="consumo";
+let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo";
 
 /* Tarifários de partida. Água: AdRA, tarifário doméstico geral 2026 (contador até 25 mm). */
 const DEF=[
@@ -239,9 +250,12 @@ async function load(){
   const e=r.find(x=>x.error);
   if(e){erro("Não foi possível carregar os dados: "+e.error.message);return}
   [cont,tar,pre,lei]=r.map(x=>x.data||[]);
+  const f=await sb.from("faturas").select("id,fornecedor,tipo,data_fatura,periodo_inicio,periodo_fim,total,consumo,unidade,numero_fatura")
+    .in("tipo",["luz","gas","agua"]).order("data_fatura",{ascending:false});
+  fat=f.error?[]:(f.data||[]);
   const ordem={luz:0,gas:1,agua:2};cont.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
   $("#setup").hidden=cont.length>0;
-  ["#det","#histBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
+  ["#det","#histBox","#fatBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
   if(!cont.length){$("#cards").innerHTML="";return}
   if(!cont.find(c=>c.id===sel))sel=cont[0].id;
   draw();
@@ -341,6 +355,36 @@ function alertas(c){
   return a;
 }
 
+// Consumo e custo estimados entre dois instantes, a partir das leituras.
+function intervalo(c,t0,t1){
+  const L=leiDe(c.id);let q=0,custo=0,cob=0,semPreco=false;
+  for(let i=1;i<L.length;i++){
+    const a=new Date(L[i-1].data_hora).getTime(),b=new Date(L[i].data_hora).getTime(),dias=(b-a)/DIA;
+    if(dias<=0)continue;
+    const pd=(L[i].valor-L[i-1].valor)/dias,e=Math.min(b,t1);let t=Math.max(a,t0);
+    while(t<e){
+      const d=new Date(t),nx=Math.min(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),e),f=(nx-t)/DIA;
+      q+=pd*f;cob+=f;
+      const cd=custoDia(c,tarAt(c.id,iso(d)),pd);if(cd==null)semPreco=true;else custo+=cd*f;
+      t=nx;
+    }
+  }
+  return{q,custo:semPreco?null:custo,cob,dias:(t1-t0)/DIA};
+}
+const normUn=u=>{u=String(u||"").toLowerCase().replace("³","3").replace(/\s/g,"");return u==="kwh"?"kWh":u==="m3"?"m3":(u||null)};
+function comparar(c,f){
+  if(!f.periodo_inicio||!f.periodo_fim||f.periodo_fim<f.periodo_inicio)return{erro:"periodo"};
+  const t0=new Date(f.periodo_inicio+"T00:00:00").getTime(),t1=new Date(f.periodo_fim+"T00:00:00").getTime()+DIA;
+  const r=intervalo(c,t0,t1),frac=r.dias>0?r.cob/r.dias:0;
+  if(frac<0.5)return{erro:"leituras",frac};
+  const k=1/frac;let q=r.q*k,un=UN(c.unidade),qf=f.consumo!=null&&+f.consumo>0?+f.consumo:null;
+  const uf=normUn(f.unidade);
+  if(qf!=null&&c.tipo==="gas"&&c.unidade==="m3"&&uf==="kWh"){
+    const t=tarAt(c.id,f.periodo_fim);if(t&&+t.fator_conversao){q*=+t.fator_conversao;un="kWh"}else qf=null;
+  }else if(qf!=null&&uf&&uf!==normUn(c.unidade))qf=null;
+  return{est:r.custo==null?null:r.custo*k,q,un,qf,frac};
+}
+
 /* ---------- Desenho ---------- */
 function draw(){
   $("#cards").innerHTML=cont.map(c=>{
@@ -353,7 +397,7 @@ function draw(){
       ${al.map(x=>`<span class="alerta">${esc(x)}</span>`).join("")}
       <div style="display:flex;gap:6px;margin-top:10px"><button class="add" data-reg="${c.id}" type="button" style="flex:1;padding:9px">Registar leitura</button><button class="sm" data-ver="${c.id}" type="button">Ver</button></div>
     </div>`}).join("");
-  drawDet();drawHist();drawTar();
+  drawDet();drawHist();drawFat();drawTar();
 }
 function drawDet(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
@@ -385,12 +429,54 @@ function drawHist(){
   $("#hist").innerHTML=rows.length?rows.slice(0,30).join("")+(rows.length>30?`<p class="hint">A mostrar as 30 leituras mais recentes de ${rows.length}.</p>`:""):`<p class="empty">Ainda não há leituras de ${esc(c.nome)}.</p>`;
 }
 
+function drawFat(){
+  const c=cont.find(x=>x.id===sel);if(!c)return;
+  const fs=fat.filter(f=>f.tipo===c.tipo),pct=v=>(v>0?"+":"")+num(v*100,1)+"%";
+  const desvios=[];
+  $("#fatList").innerHTML=fs.length?fs.slice(0,12).map(f=>{
+    const r=comparar(c,f),per=f.periodo_inicio&&f.periodo_fim?`${new Date(f.periodo_inicio+"T00:00:00").toLocaleDateString(LOC())} a ${new Date(f.periodo_fim+"T00:00:00").toLocaleDateString(LOC())}`:"período desconhecido";
+    const cab=`<span><b>${esc(f.fornecedor||"Fatura")}</b>${f.numero_fatura?` <small>n.º ${esc(f.numero_fatura)}</small>`:""}<small style="display:block">${per}</small></span><button class="sm" data-per="${f.id}" type="button">${f.periodo_inicio?"Alterar período":"Indicar período"}</button>`;
+    let corpo="";
+    if(r.erro==="periodo")corpo=`<span class="aviso">A fatura não tem o período de consumo. Indica-o para comparar com as leituras.</span>`;
+    else if(r.erro==="leituras")corpo=`<span class="aviso">As tuas leituras só cobrem ${num(r.frac*100,0)}% deste período; não dá para comparar.</span>`;
+    else{
+      const real=+f.total,dif=r.est!=null&&real>0?r.est-real:null,dp=dif!=null?dif/real:null;
+      if(dp!=null)desvios.push(dp);
+      corpo=`<div class="cmpg"><div><span>Fatura</span><b>${eur(real)}</b></div><div><span>Estimativa</span><b>${r.est==null?"preços em falta":eur(r.est)}</b></div><div><span>Diferença</span><b class="${dif==null?"":Math.abs(dp)<=.1?"in":"out"}">${dif==null?"—":(dif>0?"+":"")+eur(dif)+" ("+pct(dp)+")"}</b></div></div>`;
+      if(r.qf!=null){
+        const dq=(r.q-r.qf)/r.qf;
+        corpo+=`<small style="display:block;margin-top:4px">Consumo: fatura ${num(r.qf,1)} ${esc(r.un)} · leituras ${num(r.q,1)} ${esc(r.un)} (${pct(dq)})</small>`;
+        if(Math.abs(dq)>.1)corpo+=`<span class="aviso">O consumo faturado difere mais de 10% das tuas leituras. A fatura pode ter sido feita com uma leitura estimada; confirma a leitura usada pelo fornecedor.</span>`;
+      }
+      if(dp!=null&&Math.abs(dp)>.1)corpo+=`<span class="aviso">A estimativa difere mais de 10% da fatura. Confirma o tarifário (preços, termo fixo, taxas) ou se a fatura inclui acertos de períodos anteriores.</span>`;
+      if(r.frac<.98)corpo+=`<small style="display:block;color:var(--mute)">Leituras cobrem ${num(r.frac*100,0)}% do período; o resto foi extrapolado.</small>`;
+    }
+    return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">${cab}</div>${corpo}</div>`;
+  }).join(""):`<p class="empty">Ainda não há faturas de ${esc(c.nome.toLowerCase())} no Gestor de despesas e faturas. Quando as carregares lá, aparecem aqui comparadas com as leituras.</p>`;
+  const m=desvios.length?desvios.reduce((a,b)=>a+b,0)/desvios.length:null;
+  $("#fatResumo").textContent=desvios.length>=2
+    ?`Nas últimas ${desvios.length} faturas, a estimativa fica em média ${num(Math.abs(m)*100,1)}% ${m<0?"abaixo":"acima"} do valor real.`+(Math.abs(m)>.05?" Vale a pena rever o tarifário.":" O tarifário está bem configurado.")
+    :"As faturas de luz, gás e água do Gestor são comparadas automaticamente com o que as tuas leituras e o tarifário dão para o mesmo período.";
+}
+
 /* ---------- Eventos ---------- */
 document.addEventListener("click",async e=>{
   const d=e.target.dataset||{};
   if(d.ver){sel=d.ver;draw();if(e.target.closest("#cards"))$("#det").scrollIntoView({behavior:"smooth"});return}
   if(d.m){modo=d.m;drawDet();return}
   if(d.reg){abrirReg(d.reg);return}
+  if(d.per){
+    const f=fat.find(x=>x.id===d.per);if(!f)return;
+    let sugI=f.periodo_inicio,sugF=f.periodo_fim;
+    if(!sugI&&f.data_fatura){const x=new Date(f.data_fatura+"T12:00:00");sugI=iso(new Date(x.getFullYear(),x.getMonth()-1,1));sugF=iso(new Date(x.getFullYear(),x.getMonth(),0))}
+    const i=prompt("Início do período de consumo (AAAA-MM-DD):",sugI||"");if(i===null)return;
+    const fm=prompt("Fim do período de consumo (AAAA-MM-DD):",sugF||"");if(fm===null)return;
+    const ok=s=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&!isNaN(new Date(s+"T00:00:00"));
+    if(!ok(i)||!ok(fm)||fm<i){erro("Datas inválidas: usa AAAA-MM-DD e o fim depois do início.");return}
+    const r=await sb.from("faturas").update({periodo_inicio:i,periodo_fim:fm}).eq("id",f.id);
+    if(r.error){erro("Não foi possível guardar o período: "+r.error.message);return}
+    erro("Período guardado.",true);load();return;
+  }
   if(d.foto){
     const l=lei.find(x=>x.id===d.foto);if(!l)return;
     const w=window.open("","_blank");
@@ -484,7 +570,7 @@ function drawTar(){
   $("#tAjuda").textContent=ag
     ?"Os escalões são por mês. Na fatura da AdRA, a tarifa fixa de abastecimento vai em «Taxas fixas (€/mês)»; o saneamento variável vai em «Saneamento e outras tarifas»."
     :gs?"Na fatura do gás o consumo aparece em m³ e é convertido em kWh com o fator de conversão. Copia da fatura o preço por kWh, o termo fixo diário e o fator."
-       :"Copia da fatura o preço por kWh e o termo fixo diário da potência (valores sem IVA).";
+       :"Copia da fatura o preço por kWh e o termo fixo diário da potência (valores sem IVA). A contribuição audiovisual e a taxa da DGEG podem ir em «Taxas fixas (€/mês)».";
   $("#tSave").textContent=t?"Guardar tarifário":"Criar tarifário";
   const hist=tar.filter(x=>x.contador_id===c.id).sort((a,b)=>b.data_inicio.localeCompare(a.data_inicio));
   $("#tHist").innerHTML=hist.length>1?`<p class="hint" style="margin-top:10px">Histórico: ${hist.map(x=>esc(x.nome)+" ("+x.data_inicio+(x.data_fim?" a "+x.data_fim:" até hoje")+")").join(" · ")}</p>`:"";
