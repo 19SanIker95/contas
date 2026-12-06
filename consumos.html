@@ -90,6 +90,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .chart .b{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
 .chart .b i{display:block;width:100%;max-width:38px;background:var(--in);border-radius:4px 4px 0 0}
 .chart .b i.proj{background:repeating-linear-gradient(45deg,var(--in) 0 5px,transparent 5px 9px);border:1px solid var(--in)}
+.chart .b i.fat{background:var(--mute)}
 .chart .b em{font-style:normal;font-size:.62rem;color:var(--mute);white-space:nowrap;margin-bottom:2px}
 .chart .b span{font-size:.68rem;color:var(--mute);margin-top:4px;text-transform:capitalize}
 .sum small{font-size:.8rem;font-weight:700}
@@ -331,19 +332,50 @@ function custoDia(c,t,pd){
   const fixo=(+t.termo_fixo_dia||0)+(+t.taxas_fixas_mes||0)*12/365;
   return (v+fixo)*(1+(+t.iva_percent||0)/100);
 }
-// Reparte o consumo entre leituras pelos dias e agrupa por mês.
-function serie(c){
-  const L=leiDe(c.id),out=new Map();
+// Consumo de uma fatura na unidade do contador (null se não der para converter).
+function qFatura(c,f){
+  const q=+f.consumo,u=normUn(f.unidade);
+  if(!(q>0))return null;
+  if(c.tipo==="gas"&&c.unidade==="m3"){
+    if(u==="m3")return q;
+    if(u==="kWh"){const t=tarAt(c.id,f.periodo_fim);return t&&+t.fator_conversao?q/+t.fator_conversao:null}
+    return null;
+  }
+  return !u||u===normUn(c.unidade)?q:null;
+}
+// Retira de [s,e] as partes já ocupadas.
+function livres(s,e,ocup){
+  let parts=[[s,e]];
+  for(const[a,b]of ocup)parts=parts.flatMap(([x,y])=>b<=x||a>=y?[[x,y]]:[[x,Math.min(a,y)],[Math.max(b,x),y]].filter(([p,q])=>q-p>60000));
+  return parts;
+}
+// Troços de consumo: entre leituras (prioridade) e, onde não há leituras, das faturas (consumo repartido pelo período).
+function segmentos(c){
+  const L=leiDe(c.id),R=[];
   for(let i=1;i<L.length;i++){
-    const a=new Date(L[i-1].data_hora).getTime(),b=new Date(L[i].data_hora).getTime(),dias=(b-a)/DIA;
-    if(dias<=0)continue;
-    const pd=(L[i].valor-L[i-1].valor)/dias;
-    let t=a;
-    while(t<b){
-      const d=new Date(t),nx=Math.min(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),b),f=(nx-t)/DIA;
-      const k=mesK(d),o=out.get(k)||{q:0,custo:0,dias:0,semPreco:false};
-      o.q+=pd*f;o.dias+=f;
-      const cd=custoDia(c,tarAt(c.id,iso(d)),pd);
+    const a=+new Date(L[i-1].data_hora),b=+new Date(L[i].data_hora);
+    if(b>a)R.push({s:a,e:b,pd:(L[i].valor-L[i-1].valor)/((b-a)/DIA),src:"l"});
+  }
+  const ocup=R.map(x=>[x.s,x.e]),F=[];
+  fat.filter(f=>f.tipo===c.tipo&&f.periodo_inicio&&f.periodo_fim&&f.periodo_fim>=f.periodo_inicio)
+     .sort((a,b)=>(b.data_fatura||"").localeCompare(a.data_fatura||""))
+     .forEach(f=>{
+       const q=qFatura(c,f);if(q==null)return;
+       const s=+new Date(f.periodo_inicio+"T00:00:00"),e=+new Date(f.periodo_fim+"T00:00:00")+DIA,pd=q/((e-s)/DIA);
+       for(const[x,y]of livres(s,e,ocup)){F.push({s:x,e:y,pd,src:"f"});ocup.push([x,y])}
+     });
+  return R.concat(F);
+}
+// Reparte o consumo pelos dias e agrupa por mês (qf = parte que veio das faturas).
+function serie(c){
+  const out=new Map();
+  for(const g of segmentos(c)){
+    let t=g.s;
+    while(t<g.e){
+      const d=new Date(t),nx=Math.min(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime(),g.e),f=(nx-t)/DIA;
+      const k=mesK(d),o=out.get(k)||{q:0,qf:0,custo:0,dias:0,semPreco:false};
+      o.q+=g.pd*f;o.dias+=f;if(g.src==="f")o.qf+=g.pd*f;
+      const cd=custoDia(c,tarAt(c.id,iso(d)),g.pd);
       if(cd==null)o.semPreco=true;else o.custo+=cd*f;
       out.set(k,o);t=nx;
     }
@@ -355,14 +387,12 @@ function ultimoRitmo(c){
   const dias=(new Date(L[n-1].data_hora)-new Date(L[n-2].data_hora))/DIA;
   return dias>0?(L[n-1].valor-L[n-2].valor)/dias:null;
 }
-// Média diária nos 180 dias antes da última leitura (sem contar o último intervalo).
+// Média diária nos 180 dias antes da penúltima leitura (leituras e faturas).
 function mediaAnterior(c){
-  const L=leiDe(c.id),n=L.length;if(n<3)return null;
-  const fim=L[n-2],lim=new Date(fim.data_hora).getTime()-180*DIA;
-  const ini=L.slice(0,n-2).find(l=>new Date(l.data_hora).getTime()>=lim)||L[0];
-  if(ini===fim)return null;
-  const dias=(new Date(fim.data_hora)-new Date(ini.data_hora))/DIA;
-  return dias>0?(fim.valor-ini.valor)/dias:null;
+  const L=leiDe(c.id),n=L.length;if(n<2)return null;
+  const fim=+new Date(L[n-2].data_hora),ini=fim-180*DIA;let q=0,d=0;
+  for(const g of segmentos(c)){const a=Math.max(g.s,ini),b=Math.min(g.e,fim);if(b>a){q+=g.pd*(b-a)/DIA;d+=(b-a)/DIA}}
+  return d>=7?q/d:null;
 }
 function previsaoMes(c,S){
   const pd=ultimoRitmo(c);if(pd==null)return null;
@@ -441,11 +471,13 @@ function drawDet(){
   const atual=vals[11];
   const pct=(a,b)=>a!=null&&b>0?` <small class="${a>b?"out":"in"}">${a>b?"+":""}${Math.round((a/b-1)*100)}%</small>`:"";
   $("#resumo").innerHTML=`<div><span>Este mês (previsão)</span><b>${fmt(atual)}</b></div><div><span>Mês passado</span><b>${fmt(passado)}</b></div><div><span>Há um ano</span><b>${fmt(anoAnt)}${pct(atual,anoAnt)}</b></div>`;
+  const fatMes=d=>{const o=S.get(mesK(d));return o&&o.q>0&&o.qf/o.q>.5};
+  const temFat=meses.some(fatMes);
   const mx=Math.max(...vals.map(v=>v||0),0);
   $("#chart").innerHTML=mx?meses.map((d,i)=>{
     const v=vals[i],h=v?Math.max(2,v/mx*100):0;
-    return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span></div>`}).join(""):`<p class="empty">Precisas de pelo menos duas leituras para ver o gráfico.</p>`;
-  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
+    return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":fatMes(meses[i])?"fat":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span></div>`}).join(""):`<p class="empty">Precisas de duas leituras, ou de faturas com consumo e período, para ver o gráfico.</p>`;
+  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(temFat?" Barras cinzentas: meses sem leituras, com o consumo das faturas.":"")+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
 }
 function drawHist(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
