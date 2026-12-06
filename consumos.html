@@ -173,8 +173,10 @@ input[readonly]{opacity:.8}
       <button class="add" id="fSend" type="button" style="width:auto;padding:10px 14px">Carregar</button>
     </div>
     <p class="msg" id="fMsg" role="status" style="margin:0 0 8px"></p>
+    <div class="tabs" role="tablist" id="fatTabs" style="margin-bottom:10px"></div>
     <p class="hint" id="fatResumo" style="margin-bottom:8px"></p>
     <div id="fatList"></div>
+    <div id="fatOutros"></div>
   </section>
 
   <section id="tarBox" hidden style="margin-top:16px">
@@ -239,7 +241,7 @@ const DIA=86400000;
 const TIPOS={luz:{ic:"⚡"},gas:{ic:"🔥"},agua:{ic:"💧"}};
 const UN=u=>u==="m3"?"m³":u;
 const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
-let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo";
+let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo",fatFiltro="todas";
 
 /* Tarifários de partida. Água: AdRA, tarifário doméstico geral 2026 (contador até 25 mm). */
 const DEF=[
@@ -277,7 +279,7 @@ async function load(){
   if(e){erro("Não foi possível carregar os dados: "+e.error.message);return}
   [cont,tar,pre,lei]=r.map(x=>x.data||[]);
   const f=await sb.from("faturas").select("id,fornecedor,tipo,data_fatura,periodo_inicio,periodo_fim,total,consumo,unidade,numero_fatura")
-    .in("tipo",["luz","gas","agua"]).order("data_fatura",{ascending:false});
+    .in("tipo",["luz","gas","agua","outro"]).order("data_fatura",{ascending:false});
   fat=f.error?[]:(f.data||[]);
   const ordem={luz:0,gas:1,agua:2};cont.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
   $("#setup").hidden=cont.length>0;
@@ -456,18 +458,26 @@ function drawHist(){
 }
 
 function drawFat(){
-  const c=cont.find(x=>x.id===sel);if(!c)return;
-  const fs=fat.filter(f=>f.tipo===c.tipo),pct=v=>(v>0?"+":"")+num(v*100,1)+"%";
-  const desvios=[];
-  $("#fatList").innerHTML=fs.length?fs.slice(0,12).map(f=>{
-    const r=comparar(c,f),per=f.periodo_inicio&&f.periodo_fim?`${new Date(f.periodo_inicio+"T00:00:00").toLocaleDateString(LOC())} a ${new Date(f.periodo_fim+"T00:00:00").toLocaleDateString(LOC())}`:"período desconhecido";
-    const cab=`<span><b>${esc(f.fornecedor||"Fatura")}</b>${f.numero_fatura?` <small>n.º ${esc(f.numero_fatura)}</small>`:""}<small style="display:block">${per}</small></span><button class="sm" data-per="${f.id}" type="button">${f.periodo_inicio?"Alterar período":"Indicar período"}</button>`;
+  const pct=v=>(v>0?"+":"")+num(v*100,1)+"%",tipos=["luz","gas","agua"];
+  const fs=fat.filter(f=>tipos.includes(f.tipo)&&(fatFiltro==="todas"||f.tipo===fatFiltro))
+              .sort((a,b)=>(b.data_fatura||"").localeCompare(a.data_fatura||""));
+  const cnt=t=>fat.filter(f=>t==="todas"?tipos.includes(f.tipo):f.tipo===t).length;
+  $("#fatTabs").innerHTML=[["todas","Todas"],["luz","⚡ Luz"],["gas","🔥 Gás"],["agua","💧 Água"]]
+    .map(([k,n])=>`<button role="tab" aria-selected="${k===fatFiltro}" data-ff="${k}">${n} (${cnt(k)})</button>`).join("");
+  const desvios={};
+  $("#fatList").innerHTML=fs.length?fs.slice(0,24).map(f=>{
+    const c=cont.find(x=>x.tipo===f.tipo);
+    const per=f.periodo_inicio&&f.periodo_fim?`${new Date(f.periodo_inicio+"T00:00:00").toLocaleDateString(LOC())} a ${new Date(f.periodo_fim+"T00:00:00").toLocaleDateString(LOC())}`:"período desconhecido";
+    const cab=`<span><b class="tag" style="margin:0 4px 0 0">${TIPOS[f.tipo].ic} ${c?esc(c.nome):f.tipo}</b><b>${esc(f.fornecedor||"Fatura")}</b>${f.numero_fatura?` <small>n.º ${esc(f.numero_fatura)}</small>`:""}<small style="display:block">Fatura de ${f.data_fatura?new Date(f.data_fatura+"T00:00:00").toLocaleDateString(LOC()):"—"} · consumo de ${per}</small></span><button class="sm" data-per="${f.id}" type="button">${f.periodo_inicio?"Alterar período":"Indicar período"}</button>`;
     let corpo="";
-    if(r.erro==="periodo")corpo=`<span class="aviso">A fatura não tem o período de consumo. Indica-o para comparar com as leituras.</span>`;
-    else if(r.erro==="leituras")corpo=`<span class="aviso">As tuas leituras só cobrem ${num(r.frac*100,0)}% deste período; não dá para comparar.</span>`;
+    const r=c?comparar(c,f):{erro:"contador"};
+    const so=`<div class="cmpg"><div><span>Fatura</span><b>${eur(+f.total)}</b></div></div>`;
+    if(r.erro==="contador")corpo=so+`<span class="aviso">Não existe um contador deste tipo nos Consumos da casa.</span>`;
+    else if(r.erro==="periodo")corpo=so+`<span class="aviso">A fatura não tem o período de consumo. Indica-o para comparar com as leituras.</span>`;
+    else if(r.erro==="leituras")corpo=so+`<small style="display:block;color:var(--mute);margin-top:4px">${r.frac>0?`As tuas leituras só cobrem ${num(r.frac*100,0)}% deste período`:"Ainda não há leituras deste período"}; a comparação aparece quando houver leituras.</small>`;
     else{
       const real=+f.total,dif=r.est!=null&&real>0?r.est-real:null,dp=dif!=null?dif/real:null;
-      if(dp!=null)desvios.push(dp);
+      if(dp!=null)(desvios[f.tipo]=desvios[f.tipo]||[]).push(dp);
       corpo=`<div class="cmpg"><div><span>Fatura</span><b>${eur(real)}</b></div><div><span>Estimativa</span><b>${r.est==null?"preços em falta":eur(r.est)}</b></div><div><span>Diferença</span><b class="${dif==null?"":Math.abs(dp)<=.1?"in":"out"}">${dif==null?"—":(dif>0?"+":"")+eur(dif)+" ("+pct(dp)+")"}</b></div></div>`;
       if(r.qf!=null){
         const dq=(r.q-r.qf)/r.qf;
@@ -478,11 +488,14 @@ function drawFat(){
       if(r.frac<.98)corpo+=`<small style="display:block;color:var(--mute)">Leituras cobrem ${num(r.frac*100,0)}% do período; o resto foi extrapolado.</small>`;
     }
     return `<div class="row" style="display:block"><div style="display:flex;justify-content:space-between;gap:8px;align-items:flex-start">${cab}</div>${corpo}</div>`;
-  }).join(""):`<p class="empty">Ainda não há faturas de ${esc(c.nome.toLowerCase())} no Gestor de despesas e faturas. Quando as carregares lá, aparecem aqui comparadas com as leituras.</p>`;
-  const m=desvios.length?desvios.reduce((a,b)=>a+b,0)/desvios.length:null;
-  $("#fatResumo").textContent=desvios.length>=2
-    ?`Nas últimas ${desvios.length} faturas, a estimativa fica em média ${num(Math.abs(m)*100,1)}% ${m<0?"abaixo":"acima"} do valor real.`+(Math.abs(m)>.05?" Vale a pena rever o tarifário.":" O tarifário está bem configurado.")
-    :"As faturas de luz, gás e água do Gestor são comparadas automaticamente com o que as tuas leituras e o tarifário dão para o mesmo período.";
+  }).join("")+(fs.length>24?`<p class="hint">A mostrar as 24 faturas mais recentes de ${fs.length}.</p>`:""):`<p class="empty">Ainda não há faturas ${fatFiltro==="todas"?"de luz, gás ou água":"deste tipo"}. Carrega-as acima ou no Gestor de despesas e faturas.</p>`;
+  const res=tipos.filter(t=>(desvios[t]||[]).length>=2).map(t=>{
+    const d=desvios[t],m=d.reduce((a,b)=>a+b,0)/d.length,c=cont.find(x=>x.tipo===t);
+    return `${c?c.nome:t}: estimativa em média ${num(Math.abs(m)*100,1)}% ${m<0?"abaixo":"acima"} do real${Math.abs(m)>.05?" (rever tarifário)":""}`;
+  });
+  $("#fatResumo").textContent=res.length?res.join(" · ")+".":"As faturas de luz, gás e água são comparadas automaticamente com o que as tuas leituras e o tarifário dão para o mesmo período.";
+  const out=fat.filter(f=>f.tipo==="outro").slice(0,10);
+  $("#fatOutros").innerHTML=out.length?`<h2 style="margin-top:14px">Faturas por classificar</h2><p class="hint" style="margin-bottom:6px">O Gestor não reconheceu o tipo destas faturas. Se forem de luz, gás ou água, indica-o.</p>`+out.map(f=>`<div class="row"><span><b>${esc(f.fornecedor||"Fatura")}</b> <small>${f.data_fatura?new Date(f.data_fatura+"T00:00:00").toLocaleDateString(LOC()):""} · ${eur(+f.total)}</small></span><span><button class="sm" data-cls="${f.id}:luz" type="button">⚡ Luz</button> <button class="sm" data-cls="${f.id}:gas" type="button">🔥 Gás</button> <button class="sm" data-cls="${f.id}:agua" type="button">💧 Água</button></span></div>`).join(""):"";
 }
 
 /* ---------- Eventos ---------- */
@@ -491,6 +504,13 @@ document.addEventListener("click",async e=>{
   if(d.ver){sel=d.ver;draw();if(e.target.closest("#cards"))$("#det").scrollIntoView({behavior:"smooth"});return}
   if(d.m){modo=d.m;drawDet();return}
   if(d.reg){abrirReg(d.reg);return}
+  if(d.ff){fatFiltro=d.ff;drawFat();return}
+  if(d.cls){
+    const[id,t]=d.cls.split(":");
+    const r=await sb.from("faturas").update({tipo:t,categoria:"Casa"}).eq("id",id);
+    if(r.error){erro("Não foi possível alterar: "+r.error.message);return}
+    fatFiltro="todas";load();return;
+  }
   if(d.per){
     const f=fat.find(x=>x.id===d.per);if(!f)return;
     let sugI=f.periodo_inicio,sugF=f.periodo_fim;
