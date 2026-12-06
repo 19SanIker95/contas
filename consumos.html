@@ -143,7 +143,7 @@ input[readonly]{opacity:.8}
       <div><label for="rVal" id="rValLbl">Leitura</label><input id="rVal" type="number" step="any" min="0" inputmode="decimal" required></div>
       <div><label for="rData">Data e hora</label><input id="rData" type="datetime-local" required></div>
       <p class="full hint" id="rAnt"></p>
-      <div class="full"><label for="rFoto">Foto do contador (opcional)</label><input id="rFoto" type="file" accept="image/*" capture="environment"></div>
+      <div class="full"><label for="rFoto">Foto do contador (opcional)</label><input id="rFoto" type="file" accept="image/*"></div>
       <div class="full"><label for="rNota">Nota (opcional)</label><input id="rNota" maxlength="300"></div>
       <button class="add" type="submit" id="rSave">Guardar leitura</button>
       <button class="sm full" type="button" id="rCancel">Cancelar</button>
@@ -168,6 +168,11 @@ input[readonly]{opacity:.8}
 
   <section id="fatBox" hidden style="margin-top:16px">
     <h2>Faturas reais vs estimativa</h2>
+    <div style="display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-bottom:10px">
+      <div><label for="fPdf">Carregar faturas em PDF (luz, gás ou água)</label><input id="fPdf" type="file" accept="application/pdf,.pdf" multiple></div>
+      <button class="add" id="fSend" type="button" style="width:auto;padding:10px 14px">Carregar</button>
+    </div>
+    <p class="msg" id="fMsg" role="status" style="margin:0 0 8px"></p>
     <p class="hint" id="fatResumo" style="margin-bottom:8px"></p>
     <div id="fatList"></div>
   </section>
@@ -572,6 +577,46 @@ $("#reg").addEventListener("submit",async e=>{
   }
   $("#regBox").hidden=true;erro("Leitura guardada.",true);sel=cid;load();
 });
+
+/* ---------- Carregar faturas em PDF (igual ao Gestor de despesas e faturas) ---------- */
+const MAPA={luz:"Casa",agua:"Casa",gas:"Casa",telecomunicacoes:"Subscrições",supermercado:"Alimentação",outro:"Outros"};
+const NOMES={luz:"Luz",agua:"Água",gas:"Gás",telecomunicacoes:"Telecomunicações",supermercado:"Supermercado",outro:"Outro"};
+const numF=v=>{const n=typeof v==="number"?v:parseFloat(String(v??"").replace(",","."));return Number.isFinite(n)?n:null};
+const dtF=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||"")?v:null;
+const fm=(t,c)=>{$("#fMsg").textContent=t||"";$("#fMsg").className="msg"+(c?" "+c:"")};
+async function processarPdf(file){
+  if(file.type!=="application/pdf"&&!/\.pdf$/i.test(file.name))throw new Error("não é um PDF.");
+  if(file.size>4*1024*1024)throw new Error("o PDF tem mais de 4 MB.");
+  const b64=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(String(r.result).split(",")[1]);r.onerror=()=>rej(new Error("falha a ler o ficheiro."));r.readAsDataURL(file)});
+  const{data,error}=await sb.functions.invoke("extrair-fatura",{body:{pdf_base64:b64}});
+  if(error){let m=error.message;try{m=(await error.context.json()).erro||m}catch(_){}throw new Error(m)}
+  const x=(data&&data.dados)||{},total=numF(x.total);
+  if(!(total>0))throw new Error("não consegui ler o total a pagar.");
+  const tipo=MAPA[x.tipo]?x.tipo:"outro",forn=String(x.fornecedor||"").trim().slice(0,60)||null,nf=x.numero_fatura?String(x.numero_fatura).slice(0,40):null;
+  if(nf){
+    const ex=await sb.from("faturas").select("id").eq("numero_fatura",nf).limit(1);
+    if(ex.data&&ex.data.length&&!confirm(`A fatura ${nf} de ${forn||"?"} já existe. Carregar na mesma?`))throw new Error("fatura repetida, ignorada.");
+  }
+  const path=`${user.id}/${crypto.randomUUID()}.pdf`;
+  const up=await sb.storage.from("faturas").upload(path,file,{contentType:"application/pdf"});
+  if(up.error)throw new Error(up.error.message);
+  const row={ficheiro:path,nome_original:file.name.slice(0,120),fornecedor:forn,tipo,categoria:MAPA[tipo],data_fatura:dtF(x.data_fatura)||iso(new Date()),periodo_inicio:dtF(x.periodo_inicio),periodo_fim:dtF(x.periodo_fim),total,iva:numF(x.iva),consumo:numF(x.consumo),unidade:x.unidade?String(x.unidade).slice(0,10):null,preco_unitario:numF(x.preco_unitario),numero_fatura:nf,confianca:["alta","media","baixa"].includes(x.confianca)?x.confianca:"media"};
+  if(!dtF(x.data_fatura))row.confianca="baixa";
+  const ins=await sb.from("faturas").insert(row);
+  if(ins.error){await sb.storage.from("faturas").remove([path]);throw new Error(ins.error.message)}
+  return tipo;
+}
+$("#fSend").onclick=async()=>{
+  const files=[...$("#fPdf").files];if(!files.length){fm("Escolhe pelo menos um PDF.","err");return}
+  $("#fSend").disabled=true;let ok=0;const erros=[],outros=[];
+  for(const[i,file]of files.entries()){
+    fm(`A ler ${i+1} de ${files.length}: ${file.name}…`);
+    try{const t=await processarPdf(file);ok++;if(!["luz","gas","agua"].includes(t))outros.push(file.name+" ("+NOMES[t]+")")}catch(e){erros.push(file.name+": "+e.message)}
+  }
+  $("#fPdf").value="";$("#fSend").disabled=false;
+  await load();
+  fm(`${ok} de ${files.length} carregadas.`+(outros.length?" Não são de luz, gás ou água, ficaram só no Gestor: "+outros.join(", ")+".":"")+(erros.length?" "+erros.join(" | "):" Ficam também no Gestor de despesas e faturas."),erros.length?"err":"ok");
+};
 
 /* ---------- Tarifário ---------- */
 function linhaEsc(p){
