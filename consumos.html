@@ -99,6 +99,9 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .cmpg span{display:block;font-size:.72rem;color:var(--mute)}
 .cmpg b{font-size:.95rem}
 .aviso{display:block;font-size:.82rem;color:#c58a1b;margin-top:4px}
+.par{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.par small{color:var(--mute);font-weight:400}
+input[readonly]{opacity:.8}
 .escl span{font-size:.8rem;color:var(--mute)}
 #modo button{padding:6px 4px;font-size:.88rem}
 </style>
@@ -130,7 +133,14 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
     <h2 id="regTit">Registar leitura</h2>
     <form id="reg">
       <div class="full"><label for="rCont">Contador</label><select id="rCont"></select></div>
-      <div><label for="rVal">Leitura</label><input id="rVal" type="number" step="any" min="0" inputmode="decimal" required></div>
+      <div id="wPar" class="full" hidden>
+        <div class="par">
+          <div><label for="p1">1.8.1 <small>vazio</small></label><input id="p1" type="number" step="any" min="0" inputmode="decimal"></div>
+          <div><label for="p2">1.8.2 <small>ponta</small></label><input id="p2" type="number" step="any" min="0" inputmode="decimal"></div>
+          <div><label for="p3">1.8.3 <small>cheias</small></label><input id="p3" type="number" step="any" min="0" inputmode="decimal"></div>
+        </div>
+      </div>
+      <div><label for="rVal" id="rValLbl">Leitura</label><input id="rVal" type="number" step="any" min="0" inputmode="decimal" required></div>
       <div><label for="rData">Data e hora</label><input id="rData" type="datetime-local" required></div>
       <p class="full hint" id="rAnt"></p>
       <div class="full"><label for="rFoto">Foto do contador (opcional)</label><input id="rFoto" type="file" accept="image/*" capture="environment"></div>
@@ -424,7 +434,7 @@ function drawHist(){
   const L=leiDe(c.id),u=UN(c.unidade);
   const rows=L.map((l,i)=>{
     const p=L[i-1],q=p?l.valor-p.valor:null,dias=p?(new Date(l.data_hora)-new Date(p.data_hora))/DIA:null;
-    return `<div class="row"><span><strong>${num(+l.valor,3)} ${u}</strong> <small>${DF(l.data_hora)}</small>${q!=null?`<small style="display:block">+${num(q,3)} ${u} em ${num(dias,1)} dias (${num(q/dias,2)} ${u}/dia)</small>`:""}${l.nota?`<small style="display:block">${esc(l.nota)}</small>`:""}</span><span>${l.foto_path?`<button class="sm" data-foto="${l.id}" type="button">Foto</button> `:""}<button class="sm" data-del="${l.id}" type="button">Apagar</button></span></div>`;
+    return `<div class="row"><span><strong>${num(+l.valor,3)} ${u}</strong> <small>${DF(l.data_hora)}</small>${q!=null?`<small style="display:block">+${num(q,3)} ${u} em ${num(dias,1)} dias (${num(q/dias,2)} ${u}/dia)</small>`:""}${l.parciais?`<small style="display:block">${parTxt(l.parciais)}</small>`:""}${l.nota?`<small style="display:block">${esc(l.nota)}</small>`:""}</span><span>${l.foto_path?`<button class="sm" data-foto="${l.id}" type="button">Foto</button> `:""}<button class="sm" data-del="${l.id}" type="button">Apagar</button></span></div>`;
   }).reverse();
   $("#hist").innerHTML=rows.length?rows.slice(0,30).join("")+(rows.length>30?`<p class="hint">A mostrar as 30 leituras mais recentes de ${rows.length}.</p>`:""):`<p class="empty">Ainda não há leituras de ${esc(c.nome)}.</p>`;
 }
@@ -500,12 +510,22 @@ const agoraLocal=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezo
 function abrirReg(cid){
   $("#rCont").innerHTML=cont.map(c=>`<option value="${c.id}">${TIPOS[c.tipo].ic} ${esc(c.nome)} (${UN(c.unidade)})</option>`).join("");
   $("#rCont").value=cid;$("#reg").reset();$("#rCont").value=cid;$("#rData").value=agoraLocal();
-  $("#regBox").hidden=false;anterior();$("#regBox").scrollIntoView({behavior:"smooth"});setTimeout(()=>$("#rVal").focus(),300);
+  $("#regBox").hidden=false;anterior();$("#regBox").scrollIntoView({behavior:"smooth"});setTimeout(()=>($("#wPar").hidden?$("#rVal"):$("#p1")).focus(),300);
 }
+const PAR=["1.8.1","1.8.2","1.8.3"],PIN=["#p1","#p2","#p3"];
+const parTxt=p=>p?PAR.filter(k=>p[k]!=null).map(k=>`${k}: ${num(+p[k],3)}`).join(" · "):"";
 function anterior(){
-  const c=cont.find(x=>x.id===$("#rCont").value),L=c?leiDe(c.id):[],u=L[L.length-1];
-  $("#rAnt").textContent=u?`Leitura anterior: ${num(+u.valor,3)} ${UN(c.unidade)} em ${DF(u.data_hora)}.`:"Primeira leitura deste contador.";
+  const c=cont.find(x=>x.id===$("#rCont").value),L=c?leiDe(c.id):[],u=L[L.length-1],luz=!!c&&c.tipo==="luz";
+  $("#wPar").hidden=!luz;PIN.forEach(i=>{$(i).required=luz});
+  $("#rVal").readOnly=luz;$("#rValLbl").textContent=luz?"Total (soma automática)":"Leitura";
+  if(luz)somaPar();
+  $("#rAnt").textContent=u?`Leitura anterior: ${num(+u.valor,3)} ${UN(c.unidade)}${u.parciais?" ("+parTxt(u.parciais)+")":""} em ${DF(u.data_hora)}.`:"Primeira leitura deste contador.";
 }
+function somaPar(){
+  const v=PIN.map(i=>$(i).value);
+  $("#rVal").value=v.every(x=>x!=="")?String(Math.round(v.reduce((a,b)=>a+Number(b),0)*1000)/1000):"";
+}
+PIN.forEach(i=>$(i).addEventListener("input",somaPar));
 $("#rCont").onchange=anterior;
 $("#rCancel").onclick=()=>{$("#regBox").hidden=true};
 async function comprimir(f){
@@ -522,6 +542,13 @@ $("#reg").addEventListener("submit",async e=>{
   if(quando.getTime()>Date.now()+5*60000){erro("A data da leitura não pode ser no futuro.");return}
   const L=leiDe(cid),ant=L.filter(l=>new Date(l.data_hora)<quando).pop(),dep=L.find(l=>new Date(l.data_hora)>quando);
   if(ant&&valor<+ant.valor){erro(`A leitura não pode ser menor que a anterior (${num(+ant.valor,3)}).`);return}
+  let parciais=null;
+  if(c.tipo==="luz"){
+    const v=PIN.map(i=>Number($(i).value));
+    if(v.some(x=>!isFinite(x)||x<0)||PIN.some(i=>$(i).value==="")){erro("Preenche os três valores (1.8.1, 1.8.2 e 1.8.3).");return}
+    parciais=Object.fromEntries(PAR.map((k,i)=>[k,v[i]]));
+    if(ant&&ant.parciais){const k=PAR.find(k=>ant.parciais[k]!=null&&parciais[k]<+ant.parciais[k]);if(k){erro(`O ${k} não pode ser menor que na leitura anterior (${num(+ant.parciais[k],3)}).`);return}}
+  }
   if(dep&&valor>+dep.valor){erro(`A leitura não pode ser maior que a seguinte (${num(+dep.valor,3)} em ${DF(dep.data_hora)}).`);return}
   const ref=mediaAnterior(c)??ultimoRitmo(c);
   if(ant&&ref>0){
@@ -536,10 +563,11 @@ $("#reg").addEventListener("submit",async e=>{
     const up=await sb.storage.from("contadores").upload(path,await comprimir(f),{contentType:"image/jpeg"});
     if(up.error){$("#rSave").disabled=false;erro("Não foi possível enviar a foto: "+up.error.message);return}
   }
-  const r=await sb.from("leituras").insert({contador_id:cid,valor,data_hora:quando.toISOString(),foto_path:path,nota:$("#rNota").value.trim()||null});
+  const r=await sb.from("leituras").insert({contador_id:cid,valor,data_hora:quando.toISOString(),foto_path:path,nota:$("#rNota").value.trim()||null,...(parciais?{parciais}:{})});
   $("#rSave").disabled=false;
   if(r.error){
     if(path)await sb.storage.from("contadores").remove([path]);
+    if(/parciais/.test(r.error.message)){erro("Falta a coluna «parciais» na tabela das leituras: corre a parte 4 do setup-consumos.sql no Supabase.");return}
     erro(r.error.code==="23505"?"Já existe uma leitura deste contador nessa data e hora.":"Não foi possível guardar: "+r.error.message);return;
   }
   $("#regBox").hidden=true;erro("Leitura guardada.",true);sel=cid;load();

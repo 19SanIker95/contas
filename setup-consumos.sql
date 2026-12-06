@@ -153,3 +153,6 @@ create policy "fotos_delete" on storage.objects for delete
 
 -- ================= PARTE 3: tarifas por m³ extra (saneamento da água) ==========
 alter table public.tarifarios add column if not exists extra_unidade numeric(10,5) not null default 0;
+
+-- ================= PARTE 4: luz com 3 registos (1.8.1, 1.8.2, 1.8.3) ============
+alter table public.leituras add column if not exists parciais jsonb;
