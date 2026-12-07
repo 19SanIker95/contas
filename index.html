@@ -183,6 +183,12 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <input id="bkFile" type="file" accept="application/json,.json" hidden>
     <p class="msg" id="bkMsg" role="status"></p>
   </section>
+  <section style="margin-top:20px" id="resBox">
+    <h2>Resumo mensal por email</h2>
+    <p class="cmp" style="margin:0 0 8px">No dia 1 de cada mês recebes o resumo do mês anterior: receitas, despesas por categoria e orçamento, património, metas de poupança e as contas a pagar do novo mês.</p>
+    <div id="resCfg"><p class="empty">A carregar…</p></div>
+    <p class="msg" id="resMsg" role="status"></p>
+  </section>
   <section style="margin-top:20px" id="parBox">
     <h2>Partilha familiar</h2>
     <p class="cmp" style="margin:0 0 8px">Quem indicares aqui entra com a sua própria conta e vê apenas as áreas escolhidas dos teus dados. Não vê as tuas contas, faturas, tarefas nem consumos.</p>
@@ -321,9 +327,30 @@ async function enter(){
   document.querySelectorAll("#hub .cards .card").forEach(a=>{a.hidden=!!ok&&!ok.includes(a.getAttribute("href"))});
   $("#membroNota").hidden=!ok;modoMembro=!!ok;
   if(ok)return;
-  $("#parBox").hidden=user.email==="usertest@test.com";
-  infoBk();resumo();drawPar(pi.minhas);
+  $("#parBox").hidden=$("#resBox").hidden=user.email==="usertest@test.com";
+  infoBk();resumo();drawPar(pi.minhas);if(!$("#resBox").hidden)resCfg();
 }
+/* ---------- Resumo mensal por email ---------- */
+async function resCfg(){
+  const{data,error}=await sb.from("alertas_config").select("email,resumo_mensal").maybeSingle();
+  if(error){$("#resCfg").innerHTML=`<p class="empty">${hE(error.message)}</p>`;return}
+  if(!data||!data.email){$("#resCfg").innerHTML='<p class="empty">Indica primeiro o teu email nas definições de alertas da <a class="link" href="todo.html">To Do List</a>.</p>';return}
+  $("#resCfg").innerHTML=`<label style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="resOn" ${data.resumo_mensal?"checked":""} style="width:auto;min-height:0"> Enviar o resumo para <b>${hE(data.email)}</b></label>
+    <p style="margin:10px 0 0"><button class="sm" id="resEx" type="button">Enviar um exemplo agora</button></p>`;
+}
+$("#resCfg").addEventListener("change",async e=>{
+  if(e.target.id!=="resOn")return;
+  const r=await sb.from("alertas_config").update({resumo_mensal:e.target.checked}).eq("user_id",user.id);
+  say($("#resMsg"),r.error?"Não foi possível guardar: "+r.error.message:e.target.checked?"Resumo mensal ligado.":"Resumo mensal desligado.",r.error?"err":"ok");
+});
+$("#resCfg").addEventListener("click",async e=>{
+  if(e.target.id!=="resEx")return;
+  e.target.disabled=true;say($("#resMsg"),"A enviar…");
+  const{data,error}=await sb.rpc("resumo_exemplo");
+  e.target.disabled=false;
+  say($("#resMsg"),error?"Não foi possível enviar: "+error.message:`${window.t("Exemplo enviado para")} ${data}. ${window.t("Pode demorar alguns segundos a chegar.")}`,error?"err":"ok");
+});
+
 /* ---------- Partilha familiar (dono) ---------- */
 const NAREA={calendario:"Calendário familiar",compras:"Lista de compras"};
 function drawPar(L){
