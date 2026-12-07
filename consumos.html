@@ -558,7 +558,8 @@ function drawDet(){
   $("#chart").innerHTML=mx?meses.map((d,i)=>{
     const v=vals[i],h=v?Math.max(2,v/mx*100):0;
     return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":fatMes(meses[i])?"fat":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span>${(()=>{const mk=marcos.filter(x=>x.data.slice(0,7)===mesK(d));return mk.length?`<b class="mk" title="${esc(mk.map(x=>x.descricao).join(" · "))}">◆</b>`:""})()}</div>`}).join(""):`<p class="empty">Precisas de duas leituras, ou de faturas com consumo e período, para ver o gráfico.</p>`;
-  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(temFat?" Barras cinzentas: meses sem leituras, com o consumo das faturas.":"")+(marcos.length?" ◆ = marco (passa o rato ou toca para ver).":"")+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
+  // Uma frase por <span>, para cada uma ser traduzida por inteiro.
+  $("#chartNota").innerHTML=mx?["O consumo entre duas leituras é repartido pelos dias.","O mês atual inclui uma previsão até ao fim do mês.",temFat?"Barras cinzentas: meses sem leituras, com o consumo das faturas.":"",marcos.length?"◆ = marco (passa o rato ou toca para ver).":"",cu?"Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""].filter(Boolean).map(t=>`<span>${t}</span>`).join(" "):"";
 }
 function drawHist(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
@@ -663,7 +664,7 @@ function drawRes(){
   $("#resTab").innerHTML=temDados?`<table class="restab"><thead><tr><th>Mês</th>${dados.map(({c})=>`<th>${TIPOS[c.tipo].ic} ${esc(c.nome)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
     meses.map((v,i)=>`<tr><td>${esc(MESES[i])}</td>${dados.map(({c,a},j)=>{const o=a.m[i];return `<td>${o?`${eur(v[j])}<br><small>${num(o.q,c.tipo==="luz"?0:1)} ${UN(c.unidade)}</small>`:"—"}</td>`}).join("")}<td>${somaMes[i]?eur(somaMes[i]):"—"}</td></tr>`).join("")+
     `<tr class="tot"><td>Total</td>${dados.map(({a})=>`<td>${eur(a.custo)}</td>`).join("")}<td>${eur(totEst)}</td></tr></tbody></table>`:"";
-  $("#resNota").textContent="O custo estimado usa as leituras e o tarifário de cada mês (consumo real do mês). «Faturas pagas» soma as faturas emitidas nesse ano, que podem incluir acertos de meses anteriores."+(np?"":" Indica quantas pessoas vivem em casa para ver o custo por pessoa.");
+  $("#resNota").innerHTML=["O custo estimado usa as leituras e o tarifário de cada mês (consumo real do mês).","«Faturas pagas» soma as faturas emitidas nesse ano, que podem incluir acertos de meses anteriores.",np?"":"Indica quantas pessoas vivem em casa para ver o custo por pessoa."].filter(Boolean).map(t=>`<span>${t}</span>`).join(" ");
 }
 
 
@@ -963,7 +964,8 @@ $("#fSend").onclick=async()=>{
   }
   $("#fPdf").value="";$("#fSend").disabled=false;
   await load();
-  fm(`${ok} de ${files.length} carregadas.`+(outros.length?" Não são de luz, gás ou água, ficaram só no Gestor: "+outros.join(", ")+".":"")+(erros.length?" "+erros.join(" | "):" Ficam também no Gestor de despesas e faturas."),erros.length?"err":"ok");
+  fm("",erros.length?"err":"ok");
+  $("#fMsg").innerHTML=[`${ok} de ${files.length} carregadas.`,outros.length?"Não são de luz, gás ou água, ficaram só no Gestor: "+esc(outros.join(", "))+".":"",erros.length?esc(erros.join(" | ")):"Ficam também no Gestor de despesas e faturas."].filter(Boolean).map(t=>`<span>${t}</span>`).join(" ");
 };
 
 /* ---------- Tarifário ---------- */
