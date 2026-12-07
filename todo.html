@@ -248,8 +248,10 @@ $("#list").addEventListener("click",async e=>{
         repete:t.repete,pessoa_id:t.pessoa_id};
       // A tarefa concluída deixa de se repetir: a repetição passa para a nova.
       const[c1,c2]=await Promise.all([sb.from("tarefas").insert(nova),sb.from("tarefas").update({repete:"nao"}).eq("id",t.id)]);
+      await load();
       if(c1.error)erro("Concluída, mas não foi possível criar a próxima: "+c1.error.message);
       else{$("#msg").textContent=`${window.t("Próxima criada para")} ${D(pz)}.`;$("#msg").className="msg ok"}
+      return;
     }
     load();return;
   }
