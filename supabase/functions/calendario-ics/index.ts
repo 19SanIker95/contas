@@ -70,13 +70,21 @@ Deno.serve(async (req) => {
   const token = url.searchParams.get("t") || "";
   if (!/^[a-f0-9]{48}$/.test(token)) return new Response("Link inválido.", { status: 404 });
 
-  const { data: cfg } = await sb.from("calendario_ics").select("user_id,vencimentos").eq("token", token).maybeSingle();
+  const { data: cfg } = await sb.from("calendario_ics").select("user_id,dono_id,vencimentos").eq("token", token).maybeSingle();
   if (!cfg) return new Response("Link inválido ou desativado.", { status: 404 });
+  // Link de um membro da partilha familiar: mostra o calendário do dono, nunca as contas a pagar.
+  const dono = cfg.dono_id || cfg.user_id, membro = dono !== cfg.user_id;
+  if (membro) {
+    const { data: u } = await sb.auth.admin.getUserById(cfg.user_id);
+    const email = (u?.user?.email || "").toLowerCase();
+    const { data: p } = await sb.from("partilhas").select("id").eq("dono_id", dono).eq("membro_email", email).contains("areas", ["calendario"]).maybeSingle();
+    if (!p) return new Response("Este calendário já não está partilhado contigo.", { status: 404 });
+  }
 
   const [ev, ps, vn] = await Promise.all([
-    sb.from("eventos").select("*").eq("user_id", cfg.user_id),
-    sb.from("familia_pessoas").select("id,nome").eq("user_id", cfg.user_id),
-    cfg.vencimentos
+    sb.from("eventos").select("*").eq("user_id", dono),
+    sb.from("familia_pessoas").select("id,nome").eq("user_id", dono),
+    cfg.vencimentos && !membro
       ? sb.from("vencimentos").select("id,titulo,valor,data_venc").eq("user_id", cfg.user_id).eq("pago", false)
       : Promise.resolve({ data: [], error: null }),
   ]);

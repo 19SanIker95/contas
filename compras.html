@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de compras</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efeb;--card:#f8faf8;--ink:#17262f;--mute:#5d6e75;--line:#cdd8d2;--in:#0e7a6b;--out:#b23a48;--acc:#17262f;--accink:#f8faf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a20;--card:#17262f;--ink:#e6eeea;--mute:#8fa3aa;--line:#2a3d47;--in:#3cc2ad;--out:#ee7b88;--acc:#e6eeea;--accink:#0f1a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:1.1rem;font-weight:700;margin:0}
+.link{border:0;background:transparent;color:var(--mute);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;padding:6px}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:9px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.nav strong{font-size:1.05rem;text-transform:capitalize}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.1rem;cursor:pointer}
+.nav .hoje{width:auto;border-radius:20px;padding:0 14px;font:inherit;font-size:.9rem}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sum div{background:var(--card);padding:14px 12px}
+.sum span{display:block;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:clamp(1.05rem,4.2vw,1.55rem);font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.in{color:var(--in)}.out{color:var(--out)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+section,.authbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:.95rem;margin:0 0 12px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form .full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:40px}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;border-radius:10px;padding:11px;cursor:pointer}
+.add:disabled{opacity:.6;cursor:wait}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:2px}
+.bk{flex:1 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}
+.pair{display:flex;align-items:flex-end;gap:1px;height:100%;width:100%}
+.pair i{flex:1;display:block;border-radius:3px 3px 0 0;min-height:0}
+.pair .a{background:var(--in)}.pair .b{background:var(--out)}
+.lbl{display:flex;gap:3px;font-size:.68rem;color:var(--mute);margin-top:4px;overflow:hidden}
+.lbl span{flex:1 0 12px;text-align:center;min-width:12px}
+.cat{margin-bottom:10px}
+.cat .t{display:flex;justify-content:space-between;font-size:.9rem}
+.cat .r{height:7px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}
+.cat .r i{display:block;height:100%;background:var(--out);border-radius:4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:52px 1fr auto 32px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li small{color:var(--mute);display:block;font-size:.78rem}
+li .d{color:var(--mute);font-size:.85rem}
+li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
+.empty{color:var(--mute);margin:0}
+.wide{grid-column:1/-1}
+.authbox{max-width:380px;margin:12vh auto 0}
+.authbox form{grid-template-columns:1fr}
+.msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
+.msg.err{color:var(--out)}.msg.ok{color:var(--in)}
+.switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--mute);vertical-align:middle;margin-left:4px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card b{display:block;font-size:1.1rem;margin-bottom:4px}
+.card span{color:var(--mute);font-size:.9rem}
+.card:hover,.card:focus-visible{border-color:var(--in)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
+.fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;border-radius:20px;padding:4px 10px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}
+.chip i,.pp i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.pp{display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--ink)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.sec{margin-top:14px}
+.sec h3{font-size:.85rem;margin:0 0 4px;color:var(--mute);font-weight:700}
+.it{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--line)}
+.it:first-of-type{border-top:0}
+.it input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:none;accent-color:var(--in)}
+.it .n{flex:1;min-width:0;overflow-wrap:anywhere}
+.it .q{color:var(--mute);font-size:.85rem;margin-left:4px}
+.it.ok .n{text-decoration:line-through;color:var(--mute)}
+.it .x{border:0;background:transparent;color:var(--mute);font-size:1.15rem;cursor:pointer;width:32px;height:32px;border-radius:6px}
+.add3{display:grid;grid-template-columns:1fr 90px;gap:8px}
+@media(min-width:640px){.add3{grid-template-columns:2fr 110px 1fr auto}}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;color:var(--mute)}.live i{width:8px;height:8px;border-radius:50%;background:var(--mute)}.live.on i{background:var(--in)}
+</style>
+</head>
+<body>
+<main>
+<div id="app" hidden>
+  <div class="top">
+    <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
+    <h1>Lista de compras</h1>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
+  </div>
+  <section>
+    <form id="f" class="add3" autocomplete="off">
+      <div><label for="item">Produto</label><input id="item" maxlength="120" list="hist" placeholder="Ex.: leite" required></div>
+      <div><label for="qtd">Quantidade</label><input id="qtd" maxlength="30" placeholder="Ex.: 2"></div>
+      <div><label for="sec">Secção</label><select id="sec"></select></div>
+      <div style="align-self:end"><button class="add" type="submit" id="save" style="width:100%">Adicionar</button></div>
+      <datalist id="hist"></datalist>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+  </section>
+  <section style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0" id="tot">Por comprar</h2>
+      <span class="live" id="live"><i></i><span id="liveT">A ligar…</span></span>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section style="margin-top:16px" id="cartBox" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h2 style="margin:0" id="cartT">No carrinho</h2>
+      <button class="sm" id="clear" type="button">Limpar comprados</button>
+    </div>
+    <div id="cart"></div>
+  </section>
+</div>
+</main>
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="partilha.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AUTH_STORE=(()=>{
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+let user=null,DONO=null,itens=[],secMan=false;
+
+/* Secções do supermercado, pela ordem habitual do percurso. A secção é sugerida pelas palavras do produto. */
+const SEC=[
+  ["fruta","🍎 Fruta e legumes","maça maca banana laranja pera uva morango limao lima tomate alface cebola alho batata cenoura couve brocolos pepino pimento fruta legume salada abacate kiwi melao melancia espinafre cogumelo courgette abobora nabo ananas manga pessego ameixa tangerina mirtilo framboesa salsa coentros hortela rucula"],
+  ["padaria","🥖 Padaria","pao paes broa bolo croissant tosta regueifa bolo-rei"],
+  ["talho","🥩 Talho e peixaria","frango peru porco vaca vitela carne bife costeleta entrecosto lombo picado hamburguer salsicha peixe bacalhau salmao pescada dourada robalo sardinha carapau camarao lula polvo choco"],
+  ["charcutaria","🧀 Charcutaria e queijos","fiambre chourico presunto queijo mortadela paio salpicao"],
+  ["bebe","🍼 Bebé e criança","fralda fraldas toalhitas papa papas biberao chucha"],
+  ["lacticinios","🥛 Laticínios e ovos","leite iogurte iogurtes manteiga natas ovo ovos requeijao kefir"],
+  ["mercearia","🥫 Mercearia","arroz massa esparguete feijao grao lentilhas atum azeite oleo vinagre sal acucar farinha cafe cha cereais bolacha bolachas chocolate molho ketchup maionese mostarda conserva mel compota sopa pipocas"],
+  ["congelados","❄️ Congelados","congelado congelados gelado gelados douradinhos pizza ervilhas"],
+  ["bebidas","🥤 Bebidas","agua sumo sumos refrigerante cerveja vinho coca-cola cola"],
+  ["limpeza","🧽 Limpeza e casa","detergente lixivia esfregao esfregoes guardanapos sacos lixo amaciador pastilhas limpa-vidros rolo papel-de-cozinha pilhas lampada"],
+  ["higiene","🧴 Higiene","champo gel sabonete pasta escova desodorizante creme pensos algodao cotonetes lamina laminas papel-higienico"],
+  ["outros","🛒 Outros",""]
+];
+const SECN=Object.fromEntries(SEC.map(([k,n])=>[k,n]));
+const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+const MEM=()=>"compras_seccoes_"+(DONO||"");
+const memLer=()=>{try{return JSON.parse(localStorage.getItem(MEM())||"{}")}catch(_){return{}}};
+function adivinha(nome){
+  const n=norm(nome).trim();if(!n)return"outros";
+  const m=memLer();if(m[n])return m[n];
+  const w=n.replace(/ de /g," ").replace(/ /g," ").split(/\s+/),j=n.replace(/\s+/g,"-");
+  for(const[k,,pal]of SEC){const P=pal.split(" ");if(P.some(p=>p&&(w.includes(p)||j.startsWith(p)||w.some(x=>x.length>3&&p.length>3&&x.startsWith(p)))))return k}
+  return"outros";
+}
+$("#sec").innerHTML=SEC.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("#item").addEventListener("input",()=>{if(!secMan)$("#sec").value=adivinha($("#item").value)});
+$("#sec").addEventListener("change",()=>{secMan=true});
+
+/* ---------- Sessão ---------- */
+$("#logout").onclick=async()=>{
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
+sb.auth.getSession().then(async({data})=>{
+  if(!data.session){location.href="index.html";return}
+  user=data.session.user;
+  const p=await Partilha.guarda(sb,user,"compras");if(!p)return;
+  DONO=p.dono;
+  $("#who").textContent=user.email+" · ";$("#app").hidden=false;load();ligar();
+});
+
+/* ---------- Dados ---------- */
+let carga=0;
+async function load(){
+  const my=++carga;
+  const{data,error}=await sb.from("compras").select("*").eq("user_id",DONO).order("criado_em");
+  if(my!==carga)return;
+  if(error){erro("Não foi possível carregar a lista: "+error.message);return}
+  itens=data||[];draw();
+}
+function linha(x){
+  return `<div class="it${x.comprado?" ok":""}"><input type="checkbox" data-chk="${x.id}" ${x.comprado?"checked":""} aria-label="Comprado"><span class="n">${esc(x.item)}${x.quantidade?`<span class="q">× ${esc(x.quantidade)}</span>`:""}</span><button class="x" type="button" data-del="${x.id}" aria-label="Apagar">×</button></div>`;
+}
+function draw(){
+  const P=itens.filter(x=>!x.comprado),C=itens.filter(x=>x.comprado).sort((a,b)=>String(b.comprado_em||"").localeCompare(String(a.comprado_em||"")));
+  $("#tot").textContent=`${window.t("Por comprar")} (${P.length})`;
+  $("#list").innerHTML=P.length?SEC.map(([k,n])=>{const L=P.filter(x=>(SECN[x.seccao]?x.seccao:"outros")===k);return L.length?`<div class="sec"><h3>${n}</h3>${L.map(linha).join("")}</div>`:""}).join(""):'<p class="empty">A lista está vazia. Adiciona o que falta em casa.</p>';
+  $("#cartBox").hidden=!C.length;
+  $("#cartT").textContent=`${window.t("No carrinho")} (${C.length})`;
+  $("#cart").innerHTML=C.map(linha).join("");
+  // sugestões: produtos já usados (lista atual + histórico deste dispositivo)
+  let h=[];try{h=JSON.parse(localStorage.getItem("compras_hist")||"[]")}catch(_){}
+  const nomes=[...new Set([...itens.map(x=>x.item),...h])].slice(0,300);
+  $("#hist").innerHTML=nomes.map(n=>`<option value="${esc(n)}"></option>`).join("");
+}
+$("#f").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const item=$("#item").value.trim().replace(/\s+/g," ");if(!item)return;
+  const sec=$("#sec").value,qtd=$("#qtd").value.trim()||null;
+  const ja=itens.find(x=>!x.comprado&&norm(x.item)===norm(item));
+  if(ja){erro(`«${item}» ${window.t("já está na lista.")}`);return}
+  $("#save").disabled=true;
+  const r=await sb.from("compras").insert({user_id:DONO,item,quantidade:qtd,seccao:sec});
+  $("#save").disabled=false;
+  if(r.error){erro("Não foi possível adicionar: "+r.error.message);return}
+  if(secMan){const m=memLer();m[norm(item)]=sec;try{localStorage.setItem(MEM(),JSON.stringify(m))}catch(_){}}
+  try{const h=JSON.parse(localStorage.getItem("compras_hist")||"[]").filter(x=>norm(x)!==norm(item));h.unshift(item);localStorage.setItem("compras_hist",JSON.stringify(h.slice(0,300)))}catch(_){}
+  erro("");$("#item").value="";$("#qtd").value="";secMan=false;$("#sec").value="outros";$("#item").focus();load();
+});
+document.addEventListener("click",async e=>{
+  const d=e.target.dataset||{};
+  if(d.chk){
+    const x=itens.find(i=>i.id===d.chk);if(!x)return;const ok=e.target.checked;
+    x.comprado=ok;x.comprado_em=ok?new Date().toISOString():null;draw();
+    const r=await sb.from("compras").update({comprado:ok,comprado_em:x.comprado_em}).eq("id",x.id);
+    if(r.error){erro("Não foi possível atualizar: "+r.error.message);load()}
+  }else if(d.del){
+    itens=itens.filter(i=>i.id!==d.del);draw();
+    const r=await sb.from("compras").delete().eq("id",d.del);if(r.error){erro("Não foi possível apagar: "+r.error.message);load()}
+  }
+});
+$("#clear").onclick=async()=>{
+  if(!confirm("Tirar da lista tudo o que já está no carrinho?"))return;
+  const r=await sb.from("compras").delete().eq("user_id",DONO).eq("comprado",true);
+  if(r.error)erro("Não foi possível limpar: "+r.error.message);load();
+};
+
+/* ---------- Tempo real: o que um adiciona ou risca aparece logo no telemóvel do outro ---------- */
+function ligar(){
+  sb.channel("compras-"+DONO).on("postgres_changes",{event:"*",schema:"public",table:"compras",filter:"user_id=eq."+DONO},()=>load())
+    .subscribe(st=>{const on=st==="SUBSCRIBED";$("#live").classList.toggle("on",on);$("#liveT").textContent=window.t(on?"Em tempo real":"A ligar…")});
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&DONO)load()});
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>

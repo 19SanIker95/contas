@@ -161,7 +161,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
       <button class="sm full" type="button" id="cancel" hidden>Cancelar edição</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
-    <p class="cmp">Se não indicares a hora, o aviso conta a partir das 09:00 do dia do evento. Os avisos chegam por email e/ou ntfy, como na <a class="link" href="todo.html">To Do List</a> (as definições de alertas são as mesmas).</p>
+    <p class="cmp so-dono">Se não indicares a hora, o aviso conta a partir das 09:00 do dia do evento. Os avisos chegam por email e/ou ntfy, como na <a class="link" href="todo.html">To Do List</a> (as definições de alertas são as mesmas).</p>
   </section>
 
   <section style="margin-top:16px">
@@ -189,6 +189,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 </main>
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="partilha.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -249,8 +250,13 @@ $("#logout").onclick=async()=>{
   location.href="index.html";
 };
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
-sb.auth.getSession().then(({data})=>{
+let DONO=null,MEMBRO=false;
+sb.auth.getSession().then(async({data})=>{
   if(!data.session){location.href="index.html";return}
+  const pi=await Partilha.guarda(sb,data.session.user,"calendario");if(!pi)return;
+  DONO=pi.dono;MEMBRO=pi.membro;
+  // Membro da partilha familiar: os avisos são do dono e as contas a pagar não aparecem.
+  if(MEMBRO)document.querySelectorAll(".so-dono").forEach(x=>x.hidden=true);
   $("#who").textContent=data.session.user.email+" · ";$("#app").hidden=false;$("#data").value=iso(new Date());init();
 });
 async function init(){
@@ -272,7 +278,7 @@ function drawIcs(err){
   const https=ICS_BASE+ics.token,webcal=https.replace(/^https:/,"webcal:");
   el.innerHTML=`<label for="icsUrl">Link privado (quem o tiver vê o calendário)</label>
     <div style="display:flex;gap:6px"><input id="icsUrl" readonly value="${esc(https)}"><button class="sm" id="icsCopy" type="button">Copiar</button></div>
-    <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--ink);font-size:.9rem"><input type="checkbox" id="icsVen" ${ics.vencimentos?"checked":""} style="width:auto;min-height:0"> Incluir as contas a pagar</label>
+    <label ${MEMBRO?"hidden":""} style="display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--ink);font-size:.9rem"><input type="checkbox" id="icsVen" ${ics.vencimentos?"checked":""} style="width:auto;min-height:0"> Incluir as contas a pagar</label>
     <details style="margin-top:10px"><summary class="link">Como adicionar no iPhone</summary><p class="cmp">Abre este link no iPhone e confirma «Subscrever»: <a class="link" href="${esc(webcal)}">abrir no Calendário</a>. Em alternativa: Definições → Calendário → Contas → Adicionar conta → Outra → Adicionar calendário subscrito, e cola o link.</p></details>
     <details><summary class="link">Como adicionar no Google Calendar</summary><p class="cmp">No computador, abre calendar.google.com → «Outros calendários» → + → «A partir do URL», cola o link e confirma. Passa a aparecer também no telemóvel, na app Google Calendar.</p></details>
     <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="icsRenew" type="button">Gerar novo link</button><button class="sm" id="icsOff" type="button">Desativar link</button></p>
@@ -280,12 +286,12 @@ function drawIcs(err){
 }
 $("#ics").addEventListener("click",async e=>{
   const id=e.target.id,m=$("#icsMsg");
-  if(id==="icsNew"){const r=await sb.from("calendario_ics").insert({}).select().single();if(r.error){erro(m,"Não foi possível criar o link: "+r.error.message);return}ics=r.data;drawIcs();erro(m,"Link criado.",true)}
+  if(id==="icsNew"){const r=await sb.from("calendario_ics").insert({dono_id:DONO,vencimentos:!MEMBRO}).select().single();if(r.error){erro(m,"Não foi possível criar o link: "+r.error.message);return}ics=r.data;drawIcs();erro(m,"Link criado.",true)}
   else if(id==="icsCopy"){try{await navigator.clipboard.writeText($("#icsUrl").value);erro(m,"Link copiado.",true)}catch(_){$("#icsUrl").select();erro(m,"Copia o link selecionado.")}}
   else if(id==="icsRenew"){
     if(!confirm("Gerar um novo link? O link antigo deixa de funcionar e tens de voltar a adicionar o calendário no telemóvel."))return;
     await sb.from("calendario_ics").delete().eq("user_id",ics.user_id);
-    const r=await sb.from("calendario_ics").insert({vencimentos:ics.vencimentos}).select().single();
+    const r=await sb.from("calendario_ics").insert({dono_id:DONO,vencimentos:MEMBRO?false:ics.vencimentos}).select().single();
     if(r.error){erro(m,"Não foi possível gerar o link: "+r.error.message);loadIcs();return}ics=r.data;drawIcs();erro(m,"Novo link criado. O antigo já não funciona.",true);
   }else if(id==="icsOff"){
     if(!confirm("Desativar o link? O calendário deixa de atualizar nos telemóveis onde foi adicionado."))return;
@@ -299,7 +305,7 @@ $("#ics").addEventListener("change",async e=>{
 });
 
 async function load(){
-  const[a,b,c]=await Promise.all([sb.from("familia_pessoas").select("*").order("criado_em"),sb.from("eventos").select("*").order("data"),sb.from("ferias_direito").select("*")]);
+  const[a,b,c]=await Promise.all([sb.from("familia_pessoas").select("*").eq("user_id",DONO).order("criado_em"),sb.from("eventos").select("*").eq("user_id",DONO).order("data"),sb.from("ferias_direito").select("*").eq("user_id",DONO)]);
   direitos=c&&!c.error?(c.data||[]):[];
   if(a.error||b.error){erro($("#msg"),"Não foi possível carregar: "+(a.error||b.error).message+". Confirma que correste o setup-v15.sql.");return}
   erro($("#msg"),"");pessoas=a.data||[];evs=b.data||[];cor=PAL.find(c=>!pessoas.some(p=>(p.cor||"").toLowerCase()===c))||PAL[0];
@@ -434,7 +440,7 @@ $("#f").addEventListener("submit",async e=>{
   if(!titulo||!data){erro($("#msg"),"Indica um título.");return}
   if(fim&&fim<data){erro($("#msg"),"A data final tem de ser igual ou posterior à data de início.");return}
   const av=$("#aviso").value;
-  const row={titulo,descricao:$("#desc").value.trim()||null,data,data_fim:fim||null,hora:$("#hora").value||null,pessoa_id:$("#pessoa").value||null,tipo:$("#tipo").value,
+  const row={user_id:DONO,titulo,descricao:$("#desc").value.trim()||null,data,data_fim:fim||null,hora:$("#hora").value||null,pessoa_id:$("#pessoa").value||null,tipo:$("#tipo").value,
     local:$("#local").value.trim()||null,repete:$("#rep").value,aviso_min:av===""?null:Number(av),avisado_ocorrencia:null};
   $("#save").disabled=true;
   const{error}=await(editId?sb.from("eventos").update(row).eq("id",editId):sb.from("eventos").insert(row));
@@ -448,7 +454,7 @@ $("#f").addEventListener("submit",async e=>{
 $("#pal").addEventListener("click",e=>{const b=e.target.closest("button[data-cor]");if(!b)return;cor=b.dataset.cor;$("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)))});
 $("#fp").addEventListener("submit",async e=>{
   e.preventDefault();const nome=$("#pnome").value.trim();if(!nome)return;
-  const{error}=await sb.from("familia_pessoas").insert({nome,cor});
+  const{error}=await sb.from("familia_pessoas").insert({user_id:DONO,nome,cor});
   if(error){erro($("#pmsg"),/duplicate|unique/i.test(error.message)?"Já existe uma pessoa com esse nome.":"Não foi possível guardar: "+error.message);return}
   erro($("#pmsg"),"");$("#pnome").value="";
   $("#pal").querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.cor===cor)));load();
@@ -460,7 +466,7 @@ $("#fer").addEventListener("click",async e=>{
   if(a){
     const x=direitos.find(r=>r.pessoa_id===id&&r.ano===ano),v=prompt("Dias de férias de "+p.nome+" em "+ano+":",x?x.dias:(p.ferias_dias!=null?p.ferias_dias:""));if(v===null)return;
     const d=parseInt(v,10);if(!(d>=0&&d<=366)){alert("Indica um número entre 0 e 366.");return}
-    const r=await sb.from("ferias_direito").upsert({pessoa_id:id,ano,dias:d},{onConflict:"pessoa_id,ano"});if(r.error){alert(r.error.message);return}
+    const r=await sb.from("ferias_direito").upsert({user_id:DONO,pessoa_id:id,ano,dias:d},{onConflict:"pessoa_id,ano"});if(r.error){alert(r.error.message);return}
   }else{
     const v=prompt("Dias de férias normais por ano de "+p.nome+":",p.ferias_dias!=null?p.ferias_dias:"");if(v===null)return;
     const d=parseInt(v,10);if(!(d>=0&&d<=366)){alert("Indica um número entre 0 e 366.");return}

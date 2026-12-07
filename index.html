@@ -125,6 +125,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="vencimentos.html"><b>Contas a pagar</b><span>Renda, seguros, impostos e faturas com datas de vencimento e avisos.</span></a>
     <a class="card" href="metas.html"><b>Metas de poupança</b><span>Objetivos, progresso e quanto poupar por mês.</span></a>
     <a class="card" href="calendario.html"><b>Calendário familiar</b><span>Consultas, atividades, aniversários e reuniões, com uma cor por pessoa.</span></a>
+    <a class="card" href="compras.html"><b>Lista de compras</b><span>Por secções do supermercado, partilhada com a família e atualizada em tempo real.</span></a>
     <a class="card" href="consumos.html"><b>Consumos da casa</b><span>Leituras da luz, gás e água, gráficos, custos estimados e alertas.</span></a>
   </div>
   <section id="hojeBox" style="margin-top:20px">
@@ -182,11 +183,28 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <input id="bkFile" type="file" accept="application/json,.json" hidden>
     <p class="msg" id="bkMsg" role="status"></p>
   </section>
+  <section style="margin-top:20px" id="parBox">
+    <h2>Partilha familiar</h2>
+    <p class="cmp" style="margin:0 0 8px">Quem indicares aqui entra com a sua própria conta e vê apenas as áreas escolhidas dos teus dados. Não vê as tuas contas, faturas, tarefas nem consumos.</p>
+    <div id="parList"></div>
+    <form id="parF" style="display:grid;gap:8px;margin-top:10px">
+      <div><label for="parEmail">Email da pessoa</label><input id="parEmail" type="email" required placeholder="nome@exemplo.pt"></div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="parCal" checked style="width:auto;min-height:0"> Calendário familiar</label>
+        <label style="display:flex;gap:6px;align-items:center;color:var(--ink)"><input type="checkbox" id="parCom" checked style="width:auto;min-height:0"> Lista de compras</label>
+      </div>
+      <div><button class="add" type="submit" style="width:auto;padding:10px 16px">Partilhar</button></div>
+    </form>
+    <p class="msg" id="parMsg" role="status"></p>
+    <p class="cmp">Como o registo na app está desligado, cria a conta da pessoa no Supabase (Authentication → Users → Add user) com este mesmo email.</p>
+  </section>
+  <p class="cmp" id="membroNota" hidden style="margin-top:16px">Tens acesso às áreas que a família partilhou contigo.</p>
 </div>
 
 </main>
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="partilha.js"></script>
 <script src="etf.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -291,10 +309,42 @@ $("#logout").onclick=async()=>{
 };
 
 let recovering=false;
+const AREA_PAG={calendario:"calendario.html",compras:"compras.html"};
+let modoMembro=false;
 async function enter(){
   $("#auth").hidden=true;$("#hub").hidden=false;
-  $("#who").textContent=user.email+" · ";$("#pass").value="";infoBk();resumo();
+  $("#who").textContent=user.email+" · ";$("#pass").value="";
+  const pi=await Partilha.info(sb,user);
+  // Membro da partilha familiar: só os cartões das áreas partilhadas.
+  const ok=pi.membro?pi.areas.map(a=>AREA_PAG[a]):null;
+  document.querySelectorAll("#hub > *").forEach(el=>{if(!el.classList.contains("top")&&!el.classList.contains("cards"))el.hidden=!!ok});
+  document.querySelectorAll("#hub .cards .card").forEach(a=>{a.hidden=!!ok&&!ok.includes(a.getAttribute("href"))});
+  $("#membroNota").hidden=!ok;modoMembro=!!ok;
+  if(ok)return;
+  $("#parBox").hidden=user.email==="usertest@test.com";
+  infoBk();resumo();drawPar(pi.minhas);
 }
+/* ---------- Partilha familiar (dono) ---------- */
+const NAREA={calendario:"Calendário familiar",compras:"Lista de compras"};
+function drawPar(L){
+  $("#parList").innerHTML=L&&L.length?L.map(p=>`<div class="row"><span><b>${hE(p.membro_email)}</b> <small>${p.areas.map(a=>hE(window.t(NAREA[a]||a))).join(", ")}</small></span><button class="sm" type="button" data-pardel="${hE(p.membro_email)}">Remover</button></div>`).join(""):'<p class="empty">Ainda não partilhaste nada.</p>';
+}
+async function recarregaPar(){const pi=await Partilha.info(sb,user);drawPar(pi.minhas)}
+$("#parF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const email=$("#parEmail").value.trim().toLowerCase(),areas=[$("#parCal").checked?"calendario":null,$("#parCom").checked?"compras":null].filter(Boolean);
+  if(!areas.length){say($("#parMsg"),"Escolhe pelo menos uma área.","err");return}
+  if(email===String(user.email).toLowerCase()){say($("#parMsg"),"Indica o email de outra pessoa.","err");return}
+  const r=await sb.from("partilhas").upsert({dono_id:user.id,membro_email:email,areas},{onConflict:"dono_id,membro_email"});
+  if(r.error){say($("#parMsg"),"Não foi possível partilhar: "+r.error.message,"err");return}
+  $("#parEmail").value="";say($("#parMsg"),"Partilha guardada.","ok");recarregaPar();
+});
+$("#parList").addEventListener("click",async e=>{
+  const em=e.target.dataset.pardel;if(!em)return;
+  if(!confirm(`${window.t("Deixar de partilhar com")} ${em}?`))return;
+  const r=await sb.from("partilhas").delete().eq("dono_id",user.id).eq("membro_email",em);
+  say($("#parMsg"),r.error?"Não foi possível remover: "+r.error.message:"Partilha removida.",r.error?"err":"ok");recarregaPar();
+});
 function onSession(session){
   const u=session?session.user:null;
   if((u&&user&&u.id===user.id)||(!u&&!user))return;
@@ -318,7 +368,7 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp,vd,ct,le]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp,vd,ct,le,cq]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
@@ -333,7 +383,8 @@ async function resumo(){
     sb.from("familia_pessoas").select("id,nome,cor"),
     sb.from("etf_vendas").select("etf_id,data,quantidade,preco,comissao,criado_em"),
     sb.from("contadores").select("id,nome,tipo,lembrete_dias").eq("ativo",true),
-    sb.from("leituras").select("contador_id,data_hora").order("data_hora",{ascending:false}).limit(500)
+    sb.from("leituras").select("contador_id,data_hora").order("data_hora",{ascending:false}).limit(500),
+    sb.from("compras").select("id",{count:"exact",head:true}).eq("user_id",user.id).eq("comprado",false)
   ]);
   if(my!==rsSeq)return;
 
@@ -435,6 +486,7 @@ async function resumo(){
         }else if(!ultD||(now-ultD)/864e5>35)lnk("consumos.html","📟",`Leitura do contador <b>${hE(k.nome)}</b>`,ultD?`${window.t("última há")} ${Math.floor((now-ultD)/864e5)} ${window.t("dias")}`:window.t("sem leituras"));
       });
     }
+    if(cq&&!cq.error&&cq.count>0)lnk("compras.html","🛒","Lista de compras",`${cq.count} ${window.t("por comprar")}`);
     const ht=now.toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"long",day:"numeric",month:"long"});
     $("#hojeT").textContent=window.t("Hoje")+" · "+ht;
     $("#hoje").innerHTML=H.length?H.join(""):'<p class="empty">Nada pendente para hoje. 🎉</p>';
@@ -505,7 +557,7 @@ function drawG(){
 }
 $("#gTabs").addEventListener("click",e=>{const g=e.target.dataset.g;if(g!==undefined){gRange=+g;drawG()}});
 
-document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&!$("#hub").hidden)resumo()});
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user&&!$("#hub").hidden&&!modoMembro)resumo()});
 
 /* ---------- Lembrar sessão e email ---------- */
 try{
@@ -561,7 +613,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","etf_vendas","etf_dividendos","faturas","familia_pessoas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","etf_vendas","etf_dividendos","faturas","familia_pessoas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa","compras"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){

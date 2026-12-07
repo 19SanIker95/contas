@@ -141,6 +141,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 </main>
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="partilha.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -174,8 +175,10 @@ $("#logout").onclick=async()=>{
   location.href="index.html";
 };
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
-sb.auth.getSession().then(({data})=>{
+sb.auth.getSession().then(async({data})=>{
   if(!data.session){location.href="index.html";return}
+  if(!await Partilha.guarda(sb,data.session.user,null))return;   // membros da partilha familiar só veem o calendário e as compras
+
   user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;init();
 });
 async function init(){

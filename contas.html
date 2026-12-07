@@ -239,6 +239,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="partilha.js"></script>
 <script src="etf.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -278,7 +279,9 @@ async function enter(){
   await loadContas();await loadCats();await gerar();await loadContas();await drawRec();drawTr();loadEtfs().then(()=>cotar(true));render();
 }
 sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
-sb.auth.getSession().then(({data})=>{if(!data.session){location.href="index.html";return}user=data.session.user;enter()});
+sb.auth.getSession().then(async({data})=>{if(!data.session){location.href="index.html";return}
+  if(!await Partilha.guarda(sb,data.session.user,null))return;   // membros da partilha familiar só veem o calendário e as compras
+user=data.session.user;enter()});
 
 /* ---------- Períodos ---------- */
 function range(rf=ref){
