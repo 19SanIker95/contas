@@ -195,6 +195,19 @@ const AUTH_STORE=(()=>{
 })();
 const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
 const say=(el,txt,cls)=>{el.textContent=txt||"";el.className="msg"+(cls?" "+cls:"")};
+/* ---------- Palavras-passe expostas (HaveIBeenPwned, k-anonimato) ----------
+   Só os primeiros 5 caracteres do hash SHA-1 saem do dispositivo; a palavra-passe nunca é enviada.
+   Se o serviço não responder, não bloqueia nada (devolve 0). */
+async function vezesExposta(p){
+  try{
+    const h=[...new Uint8Array(await crypto.subtle.digest("SHA-1",new TextEncoder().encode(p)))].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),5000);
+    const r=await fetch("https://api.pwnedpasswords.com/range/"+h.slice(0,5),{headers:{"Add-Padding":"true"},signal:ctl.signal});
+    clearTimeout(to);if(!r.ok)return 0;
+    const l=(await r.text()).split("\n").find(x=>x.slice(0,35)===h.slice(5));
+    return l?parseInt(l.split(":")[1],10)||0:0;
+  }catch(_){return 0}
+}
 let user=null,mode="login";
 
 /* ---------- Autenticação ---------- */
@@ -241,9 +254,14 @@ $("#authForm").addEventListener("submit",async e=>{
   }catch(_){}}
   $("#authBtn").disabled=true;say($("#authMsg"),"A processar…");
   try{
+    if(mode!=="login"){
+      if(password.length<8)throw new Error("A palavra-passe tem de ter pelo menos 8 caracteres.");
+      if(await vezesExposta(password))throw new Error("Esta palavra-passe aparece em fugas de dados conhecidas. Escolhe outra.");
+    }
     if(mode==="recover"){const{error}=await sb.auth.updateUser({password});if(error)throw error;recovering=false;enter()}else if(mode==="login"){
       const{error}=await sb.auth.signInWithPassword({email,password});
       if(error)throw error;
+      vezesExposta(password).then(n=>{if(n)alert("Atenção: a tua palavra-passe aparece em fugas de dados conhecidas. Convém mudá-la: termina a sessão e usa «Esqueci a palavra-passe».")});
     }else{
       const{data,error}=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.href.split("#")[0]}});
       if(error)throw error;
