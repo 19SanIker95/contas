@@ -561,8 +561,13 @@ function drawFat(){
 /* ---------- Resumo anual ---------- */
 const COR={luz:"#d9a21b",gas:"#d0603a",agua:"#2f80c0"};
 const MESES=[...Array(12)].map((_,i)=>new Date(2026,i,1).toLocaleDateString(LOC(),{month:"short"}).replace(".",""));
-function pessoas(){try{return Math.max(0,parseInt(localStorage.getItem("consumos_pessoas")||"0",10)||0)}catch(_){return 0}}
-$("#resPes").addEventListener("change",()=>{try{localStorage.setItem("consumos_pessoas",String(Math.max(1,parseInt($("#resPes").value,10)||1)))}catch(_){}drawRes()});
+// Guardado na conta (user_metadata.pessoas), para ficar igual em todos os dispositivos.
+function pessoas(){const v=parseInt((user&&user.user_metadata&&user.user_metadata.pessoas)||0,10);return v>0?v:0}
+$("#resPes").addEventListener("change",async()=>{
+  const n=Math.min(20,Math.max(1,parseInt($("#resPes").value,10)||1));
+  user.user_metadata={...(user.user_metadata||{}),pessoas:n};drawRes();
+  const r=await sb.auth.updateUser({data:{pessoas:n}});if(r.error)erro("Não foi possível guardar o número de pessoas: "+r.error.message);
+});
 $("#resAno").addEventListener("change",()=>{resAno=+$("#resAno").value;drawRes()});
 function anoDe(c,S,ano){
   const m=[...Array(12)].map((_,i)=>S.get(ano+"-"+String(i+1).padStart(2,"0"))||null);
