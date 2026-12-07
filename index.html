@@ -106,7 +106,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     </form>
     <p class="switch" id="guestP" style="margin-top:12px"><button class="sm" id="guestBtn" type="button">Entrar como convidado</button></p>
     <p class="msg" id="authMsg" role="status"></p><p class="switch" id="forgotP"><button class="link" id="forgot" type="button">Esqueci a palavra-passe</button></p>
-    <p class="switch"><span id="switchTxt">Ainda não tens conta?</span> <button class="link" id="switchBtn" type="button">Criar conta</button></p>
+    <p class="switch" hidden><span id="switchTxt">Ainda não tens conta?</span> <button class="link" id="switchBtn" type="button">Criar conta</button></p>
   </div>
 </div>
 
@@ -211,6 +211,9 @@ async function vezesExposta(p){
 let user=null,mode="login";
 
 /* ---------- Autenticação ---------- */
+// Registo de novas contas desligado no Supabase: o botão «Criar conta» fica escondido.
+// Para o voltar a mostrar, acrescenta registo:true ao window.APP_CONFIG em config.js.
+const REGISTO=!!window.APP_CONFIG.registo;
 function setMode(m){
   mode=m;const login=m==="login";
   $("#authTitle").textContent=login?"Entrar nas minhas contas":"Criar conta";
@@ -219,7 +222,7 @@ function setMode(m){
   $("#switchBtn").textContent=login?"Criar conta":"Entrar";
   $("#pass").autocomplete=login?"current-password":"new-password";
   const rec=m==="recover";
-  $("#email").parentElement.hidden=rec;$("#email").required=!rec;$("#forgotP").hidden=m!=="login";$("#guestP").hidden=m!=="login";$("#switchBtn").parentElement.hidden=rec;
+  $("#email").parentElement.hidden=rec;$("#email").required=!rec;$("#forgotP").hidden=m!=="login";$("#guestP").hidden=m!=="login";$("#switchBtn").parentElement.hidden=rec||!REGISTO;
   if(rec){$("#authTitle").textContent="Nova palavra-passe";$("#authBtn").textContent="Guardar";$("#pass").autocomplete="new-password"}
   say($("#authMsg"),"");
 }
