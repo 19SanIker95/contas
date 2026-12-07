@@ -103,6 +103,17 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
 .par{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .par small{color:var(--mute);font-weight:400}
 input[readonly]{opacity:.8}
+.resg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px}
+.resg div{background:var(--bg);border-radius:10px;padding:10px 12px}
+.resg b{display:block;font-size:1.05rem}
+.resg span{display:block;font-size:.78rem;color:var(--mute)}
+.chart .b .stk{display:flex;flex-direction:column-reverse;width:100%;max-width:38px}
+.chart .b .stk i{border-radius:0;max-width:none}
+.chart .b .stk i:last-child{border-radius:4px 4px 0 0}
+.restab{width:100%;border-collapse:collapse;font-size:.82rem}
+.restab th,.restab td{padding:5px 6px;text-align:right;border-bottom:1px solid var(--line,#ddd);white-space:nowrap}
+.restab th:first-child,.restab td:first-child{text-align:left}
+.restab tr.tot td{font-weight:700}
 .escl span{font-size:.8rem;color:var(--mute)}
 #modo button{padding:6px 4px;font-size:.88rem}
 </style>
@@ -160,6 +171,23 @@ input[readonly]{opacity:.8}
     <h2 style="margin-top:16px">Últimos 12 meses</h2>
     <div class="chart" id="chart"></div>
     <p class="hint" id="chartNota"></p>
+  </section>
+
+  <section id="resBox" hidden style="margin-top:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">Resumo anual da casa</h2>
+      <div style="display:flex;gap:8px;align-items:center">
+        <select id="resAno" aria-label="Ano" style="width:auto"></select>
+        <label for="resPes" style="margin:0;font-size:.8rem">Pessoas</label><input id="resPes" type="number" min="1" max="20" inputmode="numeric" style="width:60px">
+      </div>
+    </div>
+    <div class="sum" id="resTot" style="margin-top:12px"></div>
+    <div class="resg" id="resTipos" style="margin-top:10px"></div>
+    <h2 style="margin-top:16px">Custo estimado por mês</h2>
+    <div class="chart" id="resChart"></div>
+    <p class="hint" id="resLeg" style="margin-top:6px"></p>
+    <details style="margin-top:10px"><summary class="link">Ver tabela mês a mês</summary><div id="resTab" style="overflow-x:auto;margin-top:8px"></div></details>
+    <p class="hint" id="resNota" style="margin-top:8px"></p>
   </section>
 
   <section id="histBox" hidden style="margin-top:16px">
@@ -242,7 +270,7 @@ const DIA=86400000;
 const TIPOS={luz:{ic:"⚡"},gas:{ic:"🔥"},agua:{ic:"💧"}};
 const UN=u=>u==="m3"?"m³":u;
 const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
-let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo",fatFiltro="todas";
+let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo",fatFiltro="todas",resAno=new Date().getFullYear();
 
 /* Tarifários de partida. Água: AdRA, tarifário doméstico geral 2026 (contador até 25 mm). */
 const DEF=[
@@ -284,7 +312,7 @@ async function load(){
   fat=f.error?[]:(f.data||[]);
   const ordem={luz:0,gas:1,agua:2};cont.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
   $("#setup").hidden=cont.length>0;
-  ["#det","#histBox","#fatBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
+  ["#det","#resBox","#histBox","#fatBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
   if(!cont.length){$("#cards").innerHTML="";return}
   if(!cont.find(c=>c.id===sel))sel=cont[0].id;
   draw();
@@ -455,7 +483,7 @@ function draw(){
       ${al.map(x=>`<span class="alerta">${esc(x)}</span>`).join("")}
       <div style="display:flex;gap:6px;margin-top:10px"><button class="add" data-reg="${c.id}" type="button" style="flex:1;padding:9px">Registar leitura</button><button class="sm" data-ver="${c.id}" type="button">Ver</button></div>
     </div>`}).join("");
-  drawDet();drawHist();drawFat();drawTar();
+  drawDet();drawRes();drawHist();drawFat();drawTar();
 }
 function drawDet(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
@@ -528,6 +556,56 @@ function drawFat(){
   $("#fatResumo").textContent=res.length?res.join(" · ")+".":"As faturas de luz, gás e água são comparadas automaticamente com o que as tuas leituras e o tarifário dão para o mesmo período.";
   const out=fat.filter(f=>f.tipo==="outro").slice(0,10);
   $("#fatOutros").innerHTML=out.length?`<h2 style="margin-top:14px">Faturas por classificar</h2><p class="hint" style="margin-bottom:6px">O Gestor não reconheceu o tipo destas faturas. Se forem de luz, gás ou água, indica-o.</p>`+out.map(f=>`<div class="row"><span><b>${esc(f.fornecedor||"Fatura")}</b> <small>${f.data_fatura?new Date(f.data_fatura+"T00:00:00").toLocaleDateString(LOC()):""} · ${eur(+f.total)}</small></span><span><button class="sm" data-cls="${f.id}:luz" type="button">⚡ Luz</button> <button class="sm" data-cls="${f.id}:gas" type="button">🔥 Gás</button> <button class="sm" data-cls="${f.id}:agua" type="button">💧 Água</button></span></div>`).join(""):"";
+}
+
+/* ---------- Resumo anual ---------- */
+const COR={luz:"#d9a21b",gas:"#d0603a",agua:"#2f80c0"};
+const MESES=[...Array(12)].map((_,i)=>new Date(2026,i,1).toLocaleDateString(LOC(),{month:"short"}).replace(".",""));
+function pessoas(){try{return Math.max(0,parseInt(localStorage.getItem("consumos_pessoas")||"0",10)||0)}catch(_){return 0}}
+$("#resPes").addEventListener("change",()=>{try{localStorage.setItem("consumos_pessoas",String(Math.max(1,parseInt($("#resPes").value,10)||1)))}catch(_){}drawRes()});
+$("#resAno").addEventListener("change",()=>{resAno=+$("#resAno").value;drawRes()});
+function anoDe(c,S,ano){
+  const m=[...Array(12)].map((_,i)=>S.get(ano+"-"+String(i+1).padStart(2,"0"))||null);
+  const q=m.reduce((a,o)=>a+(o?o.q:0),0),custo=m.reduce((a,o)=>a+(o&&!o.semPreco?o.custo:0),0);
+  const semPreco=m.some(o=>o&&o.semPreco),dias=m.reduce((a,o)=>a+(o?o.dias:0),0);
+  const pago=fat.filter(f=>f.tipo===c.tipo&&(f.data_fatura||"").startsWith(String(ano))).reduce((a,f)=>a+(+f.total||0),0);
+  return{m,q,custo,semPreco,dias,pago};
+}
+function drawRes(){
+  if(!cont.length)return;
+  const series=cont.map(c=>({c,S:serie(c)}));
+  const anos=new Set();series.forEach(({S})=>[...S.keys()].forEach(k=>anos.add(+k.slice(0,4))));
+  fat.forEach(f=>{if(["luz","gas","agua"].includes(f.tipo)&&f.data_fatura)anos.add(+f.data_fatura.slice(0,4))});
+  anos.add(new Date().getFullYear());
+  const lista=[...anos].sort((a,b)=>b-a);if(!lista.includes(resAno))resAno=lista[0];
+  $("#resAno").innerHTML=lista.map(a=>`<option value="${a}"${a===resAno?" selected":""}>${a}</option>`).join("");
+  const np=pessoas();$("#resPes").value=np||"";
+  const dados=series.map(({c,S})=>({c,a:anoDe(c,S,resAno),b:anoDe(c,S,resAno-1)}));
+  const totEst=dados.reduce((s,d)=>s+d.a.custo,0),totPago=dados.reduce((s,d)=>s+d.a.pago,0),totAnt=dados.reduce((s,d)=>s+d.b.custo,0);
+  const meses=[...Array(12)].map((_,i)=>dados.map(d=>{const o=d.a.m[i];return o&&!o.semPreco?o.custo:0}));
+  const somaMes=meses.map(v=>v.reduce((a,b)=>a+b,0));
+  const temDados=somaMes.some(v=>v>0);
+  const iMax=temDados?somaMes.indexOf(Math.max(...somaMes)):-1;
+  const pct=(a,b)=>b>0&&a>0?` <small class="${a>b?"out":"in"}">${a>b?"+":""}${num((a/b-1)*100,0)}%</small>`:"";
+  // Ano corrente: o resto do ano ainda não tem consumo
+  const anoAtual=resAno===new Date().getFullYear();
+  $("#resTot").innerHTML=`<div><span>Custo estimado${anoAtual?" (até hoje)":""}</span><b>${eur(totEst)}${anoAtual?"":pct(totEst,totAnt)}</b></div>
+    <div><span>Faturas pagas em ${resAno}</span><b>${eur(totPago)}</b></div>
+    <div><span>${np?"Por pessoa":"Média por mês"}</span><b>${np?eur(totEst/np):eur(totEst/Math.max(1,somaMes.filter(v=>v>0).length))}</b></div>`;
+  $("#resTipos").innerHTML=dados.map(({c,a,b})=>{
+    const u=UN(c.unidade),porDia=a.dias>0?a.q/a.dias:null;
+    return `<div style="border-left:4px solid ${COR[c.tipo]}"><span>${TIPOS[c.tipo].ic} ${esc(c.nome)}</span>
+      <b>${a.q?num(a.q,c.tipo==="luz"?0:1)+" "+u:"—"}${anoAtual?"":pct(a.q,b.q)}</b>
+      <span>${a.semPreco?"preços em falta":"Estimado: "+eur(a.custo)} · Faturas: ${eur(a.pago)}</span>
+      ${porDia!=null?`<span>${num(porDia,c.tipo==="luz"?1:2)} ${u}/dia${np?` · ${num(a.q/np,c.tipo==="luz"?0:1)} ${u}/pessoa`:""}</span>`:""}
+    </div>`}).join("");
+  const mx=Math.max(...somaMes,0);
+  $("#resChart").innerHTML=mx?meses.map((v,i)=>`<div class="b" title="${esc(MESES[i])}: ${esc(eur(somaMes[i]))}"><em>${somaMes[i]?Math.round(somaMes[i])+"€":""}</em><div class="stk" style="height:${somaMes[i]/mx*100}%">${v.map((x,j)=>x>0?`<i style="height:${x/somaMes[i]*100}%;background:${COR[dados[j].c.tipo]}"></i>`:"").join("")}</div><span>${esc(MESES[i])}</span></div>`).join(""):`<p class="empty">Ainda não há dados para ${resAno}.</p>`;
+  $("#resLeg").innerHTML=dados.map(({c})=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px"><i style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${COR[c.tipo]}"></i>${esc(c.nome)}</span>`).join("")+(iMax>=0?` · Mês mais caro: <b>${esc(MESES[iMax])}</b> (${eur(somaMes[iMax])})`:"");
+  $("#resTab").innerHTML=temDados?`<table class="restab"><thead><tr><th>Mês</th>${dados.map(({c})=>`<th>${TIPOS[c.tipo].ic} ${esc(c.nome)}</th>`).join("")}<th>Total</th></tr></thead><tbody>`+
+    meses.map((v,i)=>`<tr><td>${esc(MESES[i])}</td>${dados.map(({c,a},j)=>{const o=a.m[i];return `<td>${o?`${eur(v[j])}<br><small>${num(o.q,c.tipo==="luz"?0:1)} ${UN(c.unidade)}</small>`:"—"}</td>`}).join("")}<td>${somaMes[i]?eur(somaMes[i]):"—"}</td></tr>`).join("")+
+    `<tr class="tot"><td>Total</td>${dados.map(({a})=>`<td>${eur(a.custo)}</td>`).join("")}<td>${eur(totEst)}</td></tr></tbody></table>`:"";
+  $("#resNota").textContent="O custo estimado usa as leituras e o tarifário de cada mês (consumo real do mês). «Faturas pagas» soma as faturas emitidas nesse ano, que podem incluir acertos de meses anteriores."+(np?"":" Indica quantas pessoas vivem em casa para ver o custo por pessoa.");
 }
 
 /* ---------- Eventos ---------- */
