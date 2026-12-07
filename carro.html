@@ -273,7 +273,7 @@ function draw(){
   // carros
   $("#cars").innerHTML=carros.length?carros.map(c=>{
     const pend=prazos.filter(p=>p.carro_id===c.id&&!p.feito).sort((a,b)=>a.data.localeCompare(b.data));
-    const prox=["inspecao","seguro","iuc","revisao"].map(t=>{const p=pend.find(x=>x.tipo===t);return p?`<small>${IC[t]} ${TP[t]}: ${D(p.data)}</small>`:""}).join("");
+    const prox=["inspecao","seguro","iuc","revisao"].map(t=>{const p=pend.find(x=>x.tipo===t);return p?`<small>${IC[t]} <span>${window.t(TP[t])}</span>: ${D(p.data)}</small>`:""}).join("");
     const sug=c.data_matricula&&!pend.some(p=>p.tipo==="inspecao")?`<small>🔧 ${window.t("Próxima inspeção (pela matrícula)")}: ${D(proximaIPO(c.data_matricula,iso(new Date())))}</small>`:"";
     const gasto=regs.filter(r=>r.carro_id===c.id&&r.data.startsWith(ano)).reduce((n,r)=>n+Number(r.valor),0);
     return `<div class="car"><b class="t">🚗 ${esc(c.nome)}</b><small>${[c.matricula,c.marca_modelo].filter(Boolean).map(esc).join(" · ")}</small>
@@ -299,9 +299,9 @@ function draw(){
   const tot=R.reduce((n,r)=>n+Number(r.valor),0),porT={};R.forEach(r=>porT[r.tipo]=(porT[r.tipo]||0)+Number(r.valor));
   const rep=R.filter(r=>r.tipo==="reparacao"),kms=R.filter(r=>r.km!=null).map(r=>Number(r.km));
   const span=kms.length>1?Math.max(...kms)-Math.min(...kms):0;
-  $("#rgTot").innerHTML=`<div><span>${window.t("Total")}</span><b>${eur(tot)}</b></div><div><span>${window.t("Reparações")}</span><b>${eur(rep.reduce((n,r)=>n+Number(r.valor),0))}</b><span>${rep.length} ${window.t("registos")}</span></div>`+
+  $("#rgTot").innerHTML=`<div><span>${window.t("Total")}</span><b>${eur(tot)}</b></div><div><span>${window.t("Reparações")}</span><b>${eur(rep.reduce((n,r)=>n+Number(r.valor),0))}</b><span>${rep.length} ${window.t(rep.length===1?"registo":"registos")}</span></div>`+
     Object.entries(porT).filter(([k])=>k!=="reparacao").sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`<div><span>${TR[k]}</span><b>${eur(v)}</b></div>`).join("")+
-    (span>500?`<div><span>${window.t("Custo por km")}</span><b>${(tot/span).toLocaleString(LOC(),{style:"currency",currency:"EUR",minimumFractionDigits:3,maximumFractionDigits:3})}</b><span>${km(span)}</span></div>`:"");
+    (span>=2000?`<div><span>${window.t("Custo por km")}</span><b>${(tot/span).toLocaleString(LOC(),{style:"currency",currency:"EUR",minimumFractionDigits:3,maximumFractionDigits:3})}</b><span>${km(span)}</span></div>`:"");
   $("#rgList").innerHTML=R.length?R.map(r=>`<div class="pz"><span><b>${TR[r.tipo]}</b>${r.descricao?" · "+esc(r.descricao):""}<small>${D(r.data)}${carros.length>1?" · "+esc(nomeC(r.carro_id)):""}${r.km!=null?" · "+km(r.km):""}${r.oficina?" · "+esc(r.oficina):""}${r.transacao_id?" · "+window.t("lançado nas contas"):""}</small></span>
     <span style="display:flex;gap:6px;align-items:center"><b>${eur(Number(r.valor))}</b><button class="sm" type="button" data-red="${r.id}">Editar</button><button class="sm" type="button" data-rdel="${r.id}">Apagar</button></span></div>`).join(""):'<p class="empty">Sem registos neste período.</p>';
   ajudaPz();
