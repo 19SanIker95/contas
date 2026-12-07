@@ -126,6 +126,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="metas.html"><b>Metas de poupança</b><span>Objetivos, progresso e quanto poupar por mês.</span></a>
     <a class="card" href="calendario.html"><b>Calendário familiar</b><span>Consultas, atividades, aniversários e reuniões, com uma cor por pessoa.</span></a>
     <a class="card" href="compras.html"><b>Lista de compras</b><span>Por secções do supermercado, partilhada com a família e atualizada em tempo real.</span></a>
+    <a class="card" href="carro.html"><b>Carro</b><span>Inspeção, seguro, IUC e revisões com avisos, e o histórico de reparações e custos.</span></a>
     <a class="card" href="consumos.html"><b>Consumos da casa</b><span>Leituras da luz, gás e água, gráficos, custos estimados e alertas.</span></a>
   </div>
   <section id="hojeBox" style="margin-top:20px">
@@ -395,7 +396,7 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp,vd,ct,le,cq]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp,vd,ct,le,cq,cz]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
@@ -411,7 +412,8 @@ async function resumo(){
     sb.from("etf_vendas").select("etf_id,data,quantidade,preco,comissao,criado_em"),
     sb.from("contadores").select("id,nome,tipo,lembrete_dias").eq("ativo",true),
     sb.from("leituras").select("contador_id,data_hora").order("data_hora",{ascending:false}).limit(500),
-    sb.from("compras").select("id",{count:"exact",head:true}).eq("user_id",user.id).eq("comprado",false)
+    sb.from("compras").select("id",{count:"exact",head:true}).eq("user_id",user.id).eq("comprado",false),
+    sb.from("carro_prazos").select("tipo,descricao,data,valor,carros(nome)").eq("feito",false).lte("data",dI(new Date(y,m,now.getDate()+7))).order("data")
   ]);
   if(my!==rsSeq)return;
 
@@ -513,6 +515,9 @@ async function resumo(){
         }else if(!ultD||(now-ultD)/864e5>35)lnk("consumos.html","📟",`Leitura do contador <b>${hE(k.nome)}</b>`,ultD?`${window.t("última há")} ${Math.floor((now-ultD)/864e5)} ${window.t("dias")}`:window.t("sem leituras"));
       });
     }
+    const CZ={inspecao:"Inspeção",seguro:"Seguro",iuc:"IUC",revisao:"Revisão",outro:"Carro"};
+    (cz&&!cz.error?cz.data||[]:[]).forEach(x=>lnk("carro.html","🚗",`<b>${hE(window.t(CZ[x.tipo]||x.tipo))}</b>${x.descricao?" · "+hE(x.descricao):""}${x.carros?" · "+hE(x.carros.nome):""}`,
+      (x.data<hoje?window.t("em atraso")+" · "+dB(x.data):x.data===hoje?window.t("hoje"):dB(x.data))+(x.valor!=null?" · "+fE(n2(x.valor)):""),x.data<hoje?"out":""));
     if(cq&&!cq.error&&cq.count>0)lnk("compras.html","🛒","Lista de compras",`${cq.count} ${window.t("por comprar")}`);
     const ht=now.toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"long",day:"numeric",month:"long"});
     $("#hojeT").textContent=window.t("Hoje")+" · "+ht;
@@ -640,7 +645,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","etf_vendas","etf_dividendos","faturas","familia_pessoas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa","compras"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","etf_vendas","etf_dividendos","faturas","familia_pessoas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa","compras","carros","carro_prazos","carro_registos"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){

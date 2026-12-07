@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Carro</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e9efeb;--card:#f8faf8;--ink:#17262f;--mute:#5d6e75;--line:#cdd8d2;--in:#0e7a6b;--out:#b23a48;--acc:#17262f;--accink:#f8faf8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1a20;--card:#17262f;--ink:#e6eeea;--mute:#8fa3aa;--line:#2a3d47;--in:#3cc2ad;--out:#ee7b88;--acc:#e6eeea;--accink:#0f1a20}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.45 "Hanken Grotesk",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
+h1{font-size:1.1rem;font-weight:700;margin:0}
+.link{border:0;background:transparent;color:var(--mute);font:inherit;font-size:.85rem;cursor:pointer;text-decoration:underline;padding:6px}
+.tabs{display:flex;gap:4px;background:var(--line);padding:4px;border-radius:12px}
+.tabs button{flex:1;border:0;background:transparent;color:var(--ink);font:inherit;font-weight:500;padding:9px 4px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--card);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.nav{display:flex;align-items:center;justify-content:space-between;margin:18px 0 12px}
+.nav strong{font-size:1.05rem;text-transform:capitalize}
+.nav button{border:1px solid var(--line);background:var(--card);color:var(--ink);width:40px;height:40px;border-radius:50%;font-size:1.1rem;cursor:pointer}
+.nav .hoje{width:auto;border-radius:20px;padding:0 14px;font:inherit;font-size:.9rem}
+.sum{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sum div{background:var(--card);padding:14px 12px}
+.sum span{display:block;font-size:.8rem;color:var(--mute)}
+.sum b{display:block;font-size:clamp(1.05rem,4.2vw,1.55rem);font-weight:800;margin-top:2px;overflow-wrap:anywhere}
+.in{color:var(--in)}.out{color:var(--out)}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:16px}
+@media(min-width:760px){.grid{grid-template-columns:1fr 1fr}}
+section,.authbox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{font-size:.95rem;margin:0 0 12px;font-weight:700}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+form .full{grid-column:1/-1}
+label{display:block;font-size:.8rem;color:var(--mute);margin-bottom:3px}
+input,select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;min-height:40px}
+:focus-visible{outline:2px solid var(--in);outline-offset:2px}
+.add{grid-column:1/-1;border:0;background:var(--acc);color:var(--accink);font:inherit;font-weight:700;border-radius:10px;padding:11px;cursor:pointer}
+.add:disabled{opacity:.6;cursor:wait}
+.bars{display:flex;align-items:flex-end;gap:3px;height:120px;overflow-x:auto;padding-bottom:2px}
+.bk{flex:1 0 12px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:12px}
+.pair{display:flex;align-items:flex-end;gap:1px;height:100%;width:100%}
+.pair i{flex:1;display:block;border-radius:3px 3px 0 0;min-height:0}
+.pair .a{background:var(--in)}.pair .b{background:var(--out)}
+.lbl{display:flex;gap:3px;font-size:.68rem;color:var(--mute);margin-top:4px;overflow:hidden}
+.lbl span{flex:1 0 12px;text-align:center;min-width:12px}
+.cat{margin-bottom:10px}
+.cat .t{display:flex;justify-content:space-between;font-size:.9rem}
+.cat .r{height:7px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}
+.cat .r i{display:block;height:100%;background:var(--out);border-radius:4px}
+ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:52px 1fr auto 32px;gap:8px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+li small{color:var(--mute);display:block;font-size:.78rem}
+li .d{color:var(--mute);font-size:.85rem}
+li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
+.empty{color:var(--mute);margin:0}
+.wide{grid-column:1/-1}
+.authbox{max-width:380px;margin:12vh auto 0}
+.authbox form{grid-template-columns:1fr}
+.msg{font-size:.88rem;margin:10px 0 0;min-height:1.3em}
+.msg.err{color:var(--out)}.msg.ok{color:var(--in)}
+.switch{margin-top:12px;font-size:.9rem;color:var(--mute)}
+li{grid-template-columns:52px 1fr auto auto}
+.cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
+.filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row small{color:var(--mute)}
+.sm{border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.8rem;border-radius:8px;padding:5px 9px;cursor:pointer}
+.cat .r i.g{background:var(--in)}.cat .r i.w{background:#c58a1b}
+summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);text-decoration:none}
+.tag{font-size:.72rem;font-weight:700;padding:1px 7px;border-radius:20px;background:var(--bg);border:1px solid var(--line);color:var(--mute);vertical-align:middle;margin-left:4px}
+.cards{display:grid;gap:12px;grid-template-columns:1fr}
+@media(min-width:640px){.cards{grid-template-columns:1fr 1fr}}
+.card{display:block;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.card b{display:block;font-size:1.1rem;margin-bottom:4px}
+.card span{color:var(--mute);font-size:.9rem}
+.card:hover,.card:focus-visible{border-color:var(--in)}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
+.fim{color:var(--mute);text-decoration:line-through}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;border-radius:20px;padding:4px 10px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}
+.chip i,.pp i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.pp{display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--ink)}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;border-radius:20px;padding:4px 10px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}
+.cars{display:grid;gap:12px;grid-template-columns:1fr}@media(min-width:640px){.cars{grid-template-columns:1fr 1fr}}
+.car{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px}
+.car b.t{display:block;font-size:1.05rem}
+.car small{display:block;color:var(--mute)}
+.pz{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.pz:first-child{border-top:0}
+.pz small{display:block;color:var(--mute)}
+.st{font-size:.78rem;font-weight:700;border-radius:20px;padding:1px 8px;border:1px solid var(--line);white-space:nowrap}
+.st.out{color:var(--out);border-color:var(--out)}.st.warn{color:#b26a00;border-color:#b26a00}.st.ok{color:var(--in);border-color:var(--in)}
+.resg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.resg div{background:var(--bg);border-radius:10px;padding:10px 12px}.resg b{display:block;font-size:1.05rem}.resg span{display:block;font-size:.78rem;color:var(--mute)}
+#feitoBox{border:1px solid var(--in);border-radius:12px;padding:12px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<div id="app" hidden>
+  <div class="top">
+    <div><a class="link" href="index.html" style="text-decoration:none">‹ Menu</a></div>
+    <h1>Carro</h1>
+    <div><span class="link" id="who" style="text-decoration:none"></span><button data-idioma-btn type="button" style="margin-right:6px"></button><button class="link" id="logout" type="button">Sair</button></div>
+  </div>
+  <p class="msg" id="msg" role="status"></p>
+
+  <section>
+    <h2>Os meus carros</h2>
+    <div class="cars" id="cars"></div>
+    <details id="carDet" style="margin-top:10px"><summary class="link" id="carSum">Adicionar carro</summary>
+      <form id="carF" style="margin-top:10px">
+        <div><label for="cNome">Nome</label><input id="cNome" maxlength="60" placeholder="Ex.: Carro da família" required></div>
+        <div><label for="cMat">Matrícula</label><input id="cMat" maxlength="12" placeholder="Ex.: AA-00-AA"></div>
+        <div><label for="cMod">Marca e modelo</label><input id="cMod" maxlength="60"></div>
+        <div><label for="cDm">Data da 1.ª matrícula</label><input id="cDm" type="date"></div>
+        <div><label for="cKm">Quilómetros atuais</label><input id="cKm" type="number" min="0" step="1" inputmode="numeric"></div>
+        <p class="full" style="margin:0;font-size:.8rem;color:var(--mute)">Com a data da 1.ª matrícula, a app calcula a próxima inspeção: aos 4 anos, depois de 2 em 2 anos até aos 8, e a partir daí todos os anos.</p>
+        <button class="add" type="submit" id="cSave">Adicionar carro</button>
+        <button class="sm full" type="button" id="cCancel" hidden>Cancelar edição</button>
+      </form>
+    </details>
+  </section>
+
+  <section style="margin-top:16px" id="pzBox" hidden>
+    <h2>Prazos</h2>
+    <div class="chips" id="carChips" style="margin-bottom:8px"></div>
+    <div id="pzList"></div>
+    <div id="feitoBox" hidden>
+      <h2 id="fTit" style="margin-bottom:8px">Marcar como feito</h2>
+      <form id="feitoF">
+        <div><label for="fData">Data</label><input id="fData" type="date" required></div>
+        <div><label for="fVal">Valor pago (€)</label><input id="fVal" type="number" step="0.01" min="0" inputmode="decimal"></div>
+        <div><label for="fKm">Quilómetros</label><input id="fKm" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="fOf">Oficina, seguradora ou entidade</label><input id="fOf" maxlength="80"></div>
+        <div class="full"><label for="fConta">Lançar a despesa em</label><select id="fConta"></select></div>
+        <p class="full" id="fProx" style="margin:0;font-size:.85rem;color:var(--mute)"></p>
+        <button class="add" type="submit">Guardar</button>
+        <button class="sm full" type="button" id="fCancel">Cancelar</button>
+      </form>
+    </div>
+    <details id="pzDet" style="margin-top:10px"><summary class="link" id="pzSum">Novo prazo</summary>
+      <form id="pzF" style="margin-top:10px">
+        <div><label for="pCar">Carro</label><select id="pCar"></select></div>
+        <div><label for="pTipo">Tipo</label><select id="pTipo"><option value="inspecao">Inspeção</option><option value="seguro">Seguro</option><option value="iuc">IUC</option><option value="revisao">Revisão</option><option value="outro">Outro</option></select></div>
+        <div class="full"><label for="pDesc">Descrição (opcional)</label><input id="pDesc" maxlength="120" placeholder="Ex.: revisão dos 60 000 km, seguro Fidelidade"></div>
+        <div><label for="pData">Data limite</label><input id="pData" type="date" required></div>
+        <div><label for="pVal">Valor previsto (€, opcional)</label><input id="pVal" type="number" step="0.01" min="0" inputmode="decimal"></div>
+        <div><label for="pRep">Repetir</label><select id="pRep"><option value="nao">Não repete</option><option value="12">Todos os anos</option><option value="24">De 2 em 2 anos</option><option value="6">De 6 em 6 meses</option><option value="ipo">Regras da inspeção (pela matrícula)</option></select></div>
+        <div><label for="pAv">Avisar</label><select id="pAv"><option value="">Sem aviso</option><option value="0">No próprio dia</option><option value="7">7 dias antes</option><option value="15" selected>15 dias antes</option><option value="30">30 dias antes</option></select></div>
+        <p class="full" id="pAjuda" style="margin:0;font-size:.8rem;color:var(--mute)"></p>
+        <button class="add" type="submit" id="pSave">Adicionar prazo</button>
+        <button class="sm full" type="button" id="pCancel" hidden>Cancelar edição</button>
+      </form>
+    </details>
+  </section>
+
+  <section style="margin-top:16px" id="rgBox" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <h2 style="margin:0">Reparações e despesas</h2>
+      <select id="rgAno" aria-label="Ano" style="width:auto"></select>
+    </div>
+    <div class="resg" id="rgTot" style="margin-top:12px"></div>
+    <div id="rgList" style="margin-top:12px"></div>
+    <details id="rgDet" style="margin-top:10px"><summary class="link" id="rgSum">Registar reparação ou despesa</summary>
+      <form id="rgF" style="margin-top:10px">
+        <div><label for="rCar">Carro</label><select id="rCar"></select></div>
+        <div><label for="rTipo">Tipo</label><select id="rTipo"><option value="reparacao">Reparação</option><option value="revisao">Revisão</option><option value="pneus">Pneus</option><option value="inspecao">Inspeção</option><option value="seguro">Seguro</option><option value="iuc">IUC</option><option value="combustivel">Combustível</option><option value="outro">Outro</option></select></div>
+        <div class="full"><label for="rDesc">O que foi feito</label><input id="rDesc" maxlength="200" placeholder="Ex.: substituição das pastilhas de travão" required></div>
+        <div><label for="rData">Data</label><input id="rData" type="date" required></div>
+        <div><label for="rVal">Valor (€)</label><input id="rVal" type="number" step="0.01" min="0" inputmode="decimal" required></div>
+        <div><label for="rKm">Quilómetros (opcional)</label><input id="rKm" type="number" min="0" step="1" inputmode="numeric"></div>
+        <div><label for="rOf">Oficina (opcional)</label><input id="rOf" maxlength="80"></div>
+        <div class="full"><label for="rConta">Lançar a despesa em</label><select id="rConta"></select></div>
+        <button class="add" type="submit" id="rSave">Registar</button>
+        <button class="sm full" type="button" id="rCancel" hidden>Cancelar edição</button>
+      </form>
+    </details>
+  </section>
+</div>
+</main>
+<script src="i18n.js"></script>
+<script src="config.js"></script>
+<script src="partilha.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const AUTH_STORE=(()=>{
+  const L=()=>{try{return localStorage.getItem("lembrar_sessao")!=="0"}catch(_){return true}};
+  return{
+    getItem:k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch(_){return null}},
+    setItem:(k,v)=>{try{(L()?localStorage:sessionStorage).setItem(k,v);(L()?sessionStorage:localStorage).removeItem(k)}catch(_){}},
+    removeItem:k=>{try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch(_){}}
+  };
+})();
+const sb=supabase.createClient(window.APP_CONFIG.url,window.APP_CONFIG.key,{auth:{storage:AUTH_STORE}});
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const LOC=()=>window.LOCALE||"pt-PT";
+const D=s=>parse(s).toLocaleDateString(LOC(),{day:"numeric",month:"short",year:"numeric"});
+const eur=v=>v==null||!isFinite(v)?"—":Number(v).toLocaleString(LOC(),{style:"currency",currency:"EUR"});
+const km=v=>v==null?"":Number(v).toLocaleString(LOC(),{maximumFractionDigits:0})+" km";
+const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+const TP={inspecao:"Inspeção",seguro:"Seguro",iuc:"IUC",revisao:"Revisão",outro:"Outro"};
+const IC={inspecao:"🔧",seguro:"🛡️",iuc:"🧾",revisao:"🛠️",outro:"📌"};
+const TR={reparacao:"Reparação",revisao:"Revisão",pneus:"Pneus",inspecao:"Inspeção",seguro:"Seguro",iuc:"IUC",combustivel:"Combustível",outro:"Outro"};
+let user=null,carros=[],prazos=[],regs=[],contas=[],fCar="",carEd=null,pzEd=null,rgEd=null,feito=null,ano=String(new Date().getFullYear());
+
+/* ---------- Inspeção periódica (ligeiros de passageiros): 4 anos após a 1.ª matrícula,
+   depois de 2 em 2 anos até aos 8, e a partir daí todos os anos. ---------- */
+function addAnos(s,n){const d=parse(s),y=d.getFullYear()+n,m=d.getMonth();return iso(new Date(y,m,Math.min(d.getDate(),new Date(y,m+1,0).getDate())))}
+function proximaIPO(dm,depois){
+  for(const k of [4,6,8]){const x=addAnos(dm,k);if(x>depois)return x}
+  for(let k=9;k<200;k++){const x=addAnos(dm,k);if(x>depois)return x}
+  return null;
+}
+function addMeses(s,n){const d=parse(s),t=new Date(d.getFullYear(),d.getMonth()+n,1);return iso(new Date(t.getFullYear(),t.getMonth(),Math.min(d.getDate(),new Date(t.getFullYear(),t.getMonth()+1,0).getDate())))}
+function proximoPrazo(p){
+  const c=carros.find(x=>x.id===p.carro_id);
+  if(p.repete==="ipo")return c&&c.data_matricula?proximaIPO(c.data_matricula,p.data):null;
+  if(p.repete==="meses"&&p.repete_meses)return addMeses(p.data,p.repete_meses);
+  return null;
+}
+
+/* ---------- Sessão ---------- */
+$("#logout").onclick=async()=>{
+  try{await Promise.race([sb.auth.signOut({scope:"local"}),new Promise(r=>setTimeout(r,3000))])}catch(_){}
+  try{[localStorage,sessionStorage].forEach(st=>Object.keys(st).filter(k=>k.startsWith("sb-")).forEach(k=>st.removeItem(k)))}catch(_){}
+  location.href="index.html";
+};
+sb.auth.onAuthStateChange(ev=>{if(ev==="SIGNED_OUT")location.href="index.html"});
+sb.auth.getSession().then(async({data})=>{
+  if(!data.session){location.href="index.html";return}
+  if(!await Partilha.guarda(sb,data.session.user,null))return;
+  user=data.session.user;$("#who").textContent=user.email+" · ";$("#app").hidden=false;
+  const h=iso(new Date());$("#pData").value=h;$("#rData").value=h;
+  load();
+});
+
+/* ---------- Dados ---------- */
+async function load(){
+  const r=await Promise.all([sb.from("carros").select("*").order("criado_em"),sb.from("carro_prazos").select("*").order("data"),
+    sb.from("carro_registos").select("*").order("data",{ascending:false}),sb.from("contas").select("id,nome").order("nome")]);
+  const e=r.find(x=>x.error);if(e){erro("Não foi possível carregar: "+e.error.message);return}
+  [carros,prazos,regs,contas]=r.map(x=>x.data||[]);
+  const op='<option value="">Não lançar nas contas</option>'+contas.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+  ["#fConta","#rConta"].forEach(k=>{const v=$(k).value;$(k).innerHTML=op;$(k).value=v});
+  const oc=carros.map(c=>`<option value="${c.id}">${esc(c.nome)}</option>`).join("");
+  ["#pCar","#rCar"].forEach(k=>{const v=$(k).value;$(k).innerHTML=oc;if(carros.some(c=>c.id===v))$(k).value=v});
+  draw();
+}
+function estado(p){
+  const h=iso(new Date()),dias=Math.round((parse(p.data)-parse(h))/864e5);
+  if(dias<0)return[`em atraso há ${-dias} dias`,"out"];
+  if(dias===0)return["hoje","out"];
+  if(dias<=30)return[`daqui a ${dias} dias`,"warn"];
+  return[`daqui a ${dias} dias`,"ok"];
+}
+function draw(){
+  $("#pzBox").hidden=$("#rgBox").hidden=!carros.length;
+  $("#carDet").open=!carros.length||$("#carDet").open;
+  // carros
+  $("#cars").innerHTML=carros.length?carros.map(c=>{
+    const pend=prazos.filter(p=>p.carro_id===c.id&&!p.feito).sort((a,b)=>a.data.localeCompare(b.data));
+    const prox=["inspecao","seguro","iuc","revisao"].map(t=>{const p=pend.find(x=>x.tipo===t);return p?`<small>${IC[t]} ${TP[t]}: ${D(p.data)}</small>`:""}).join("");
+    const sug=c.data_matricula&&!pend.some(p=>p.tipo==="inspecao")?`<small>🔧 ${window.t("Próxima inspeção (pela matrícula)")}: ${D(proximaIPO(c.data_matricula,iso(new Date())))}</small>`:"";
+    const gasto=regs.filter(r=>r.carro_id===c.id&&r.data.startsWith(ano)).reduce((n,r)=>n+Number(r.valor),0);
+    return `<div class="car"><b class="t">🚗 ${esc(c.nome)}</b><small>${[c.matricula,c.marca_modelo].filter(Boolean).map(esc).join(" · ")}</small>
+      <small>${c.km_atual!=null?`${km(c.km_atual)}${c.km_em?` (${D(c.km_em)})`:""}`:window.t("Quilómetros por indicar")}</small>
+      <div style="margin-top:8px">${prox||sug||`<small>${window.t("Sem prazos registados.")}</small>`}${prox&&sug?sug:""}</div>
+      <small style="margin-top:6px">${window.t("Gasto em")} ${ano}: <b style="color:var(--ink)">${eur(gasto)}</b></small>
+      <p style="margin:10px 0 0;display:flex;gap:6px;flex-wrap:wrap"><button class="sm" type="button" data-ckm="${c.id}">Atualizar km</button><button class="sm" type="button" data-ced="${c.id}">Editar</button><button class="sm" type="button" data-cdel="${c.id}">Apagar</button></p></div>`}).join(""):'<p class="empty">Adiciona o teu carro para começares.</p>';
+  // filtro
+  if(fCar&&!carros.some(c=>c.id===fCar))fCar="";
+  $("#carChips").innerHTML=carros.length>1?[["","Todos"],...carros.map(c=>[c.id,c.nome])].map(([id,n])=>`<button type="button" class="chip" data-fc="${id}" aria-pressed="${fCar===id}">${esc(n)}</button>`).join(""):"";
+  const porCar=x=>!fCar||x.carro_id===fCar,nomeC=id=>(carros.find(c=>c.id===id)||{}).nome||"";
+  // prazos
+  const P=prazos.filter(p=>!p.feito&&porCar(p)).sort((a,b)=>a.data.localeCompare(b.data));
+  $("#pzList").innerHTML=P.length?P.map(p=>{const[t,cl]=estado(p),rep=p.repete==="ipo"?window.t("regras da inspeção"):p.repete==="meses"?(p.repete_meses===12?window.t("todos os anos"):p.repete_meses===24?window.t("de 2 em 2 anos"):`${window.t("a cada")} ${p.repete_meses} ${window.t("meses")}`):"";
+    return `<div class="pz"><span>${IC[p.tipo]} <b>${TP[p.tipo]}</b>${p.descricao?" · "+esc(p.descricao):""} <span class="st ${cl}">${t}</span><small>${D(p.data)}${carros.length>1?" · "+esc(nomeC(p.carro_id)):""}${p.valor!=null?" · "+eur(p.valor):""}${rep?" · 🔁 "+rep:""}${p.aviso_dias!=null?" · "+(p.avisado_em?window.t("aviso enviado"):window.t("aviso agendado")):""}</small></span>
+      <span style="display:flex;gap:6px"><button class="add" type="button" data-pfeito="${p.id}" style="width:auto;padding:6px 12px">Feito</button><button class="sm" type="button" data-ped="${p.id}">Editar</button><button class="sm" type="button" data-pdel="${p.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Sem prazos por cumprir. Adiciona a inspeção, o seguro, o IUC e as revisões abaixo.</p>';
+  // registos
+  const anos=[...new Set([String(new Date().getFullYear()),...regs.map(r=>r.data.slice(0,4))])].sort().reverse();
+  if(!anos.includes(ano))ano=anos[0];
+  $("#rgAno").innerHTML=['<option value="tudo">Sempre</option>',...anos.map(a=>`<option${a===ano?" selected":""}>${a}</option>`)].join("");
+  if(ano==="tudo")$("#rgAno").value="tudo";
+  const R=regs.filter(r=>porCar(r)&&(ano==="tudo"||r.data.startsWith(ano)));
+  const tot=R.reduce((n,r)=>n+Number(r.valor),0),porT={};R.forEach(r=>porT[r.tipo]=(porT[r.tipo]||0)+Number(r.valor));
+  const rep=R.filter(r=>r.tipo==="reparacao"),kms=R.filter(r=>r.km!=null).map(r=>Number(r.km));
+  const span=kms.length>1?Math.max(...kms)-Math.min(...kms):0;
+  $("#rgTot").innerHTML=`<div><span>${window.t("Total")}</span><b>${eur(tot)}</b></div><div><span>${window.t("Reparações")}</span><b>${eur(rep.reduce((n,r)=>n+Number(r.valor),0))}</b><span>${rep.length} ${window.t("registos")}</span></div>`+
+    Object.entries(porT).filter(([k])=>k!=="reparacao").sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k,v])=>`<div><span>${TR[k]}</span><b>${eur(v)}</b></div>`).join("")+
+    (span>500?`<div><span>${window.t("Custo por km")}</span><b>${(tot/span).toLocaleString(LOC(),{style:"currency",currency:"EUR",minimumFractionDigits:3,maximumFractionDigits:3})}</b><span>${km(span)}</span></div>`:"");
+  $("#rgList").innerHTML=R.length?R.map(r=>`<div class="pz"><span><b>${TR[r.tipo]}</b>${r.descricao?" · "+esc(r.descricao):""}<small>${D(r.data)}${carros.length>1?" · "+esc(nomeC(r.carro_id)):""}${r.km!=null?" · "+km(r.km):""}${r.oficina?" · "+esc(r.oficina):""}${r.transacao_id?" · "+window.t("lançado nas contas"):""}</small></span>
+    <span style="display:flex;gap:6px;align-items:center"><b>${eur(Number(r.valor))}</b><button class="sm" type="button" data-red="${r.id}">Editar</button><button class="sm" type="button" data-rdel="${r.id}">Apagar</button></span></div>`).join(""):'<p class="empty">Sem registos neste período.</p>';
+  ajudaPz();
+}
+
+/* ---------- Carros ---------- */
+$("#carF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const k=$("#cKm").value===""?null:Number($("#cKm").value);
+  const row={nome:$("#cNome").value.trim(),matricula:$("#cMat").value.trim().toUpperCase()||null,marca_modelo:$("#cMod").value.trim()||null,data_matricula:$("#cDm").value||null,km_atual:k};
+  const ant=carEd?carros.find(c=>c.id===carEd):null;
+  if(!ant||Number(ant.km_atual)!==k)row.km_em=k==null?null:iso(new Date());
+  const r=await(carEd?sb.from("carros").update(row).eq("id",carEd):sb.from("carros").insert(row));
+  if(r.error){erro("Não foi possível guardar: "+r.error.message);return}
+  stopCar();$("#carDet").open=false;erro(carEd?"":"Carro adicionado.",true);load();
+});
+function stopCar(){carEd=null;$("#carF").reset();$("#cSave").textContent="Adicionar carro";$("#carSum").textContent="Adicionar carro";$("#cCancel").hidden=true}
+$("#cCancel").onclick=stopCar;
+
+/* ---------- Prazos ---------- */
+function ajudaPz(){
+  const t=$("#pTipo").value,c=carros.find(x=>x.id===$("#pCar").value);
+  let a="";
+  if(t==="inspecao")a=c&&c.data_matricula?`${window.t("Pela matrícula, a próxima inspeção é até")} ${D(proximaIPO(c.data_matricula,iso(new Date(Date.now()-864e5))))}. ${window.t("Podes fazê-la até 3 meses antes.")}`:window.t("Indica a data da 1.ª matrícula do carro para a app calcular a inspeção.");
+  else if(t==="iuc")a=window.t("Em 2026 o IUC paga-se até ao fim do mês da matrícula. As regras mudam a partir de 2027: confirma o prazo no Portal das Finanças.");
+  else if(t==="seguro")a=window.t("Usa a data de renovação da apólice.");
+  else if(t==="revisao")a=window.t("Usa a data ou os km indicados no livro de manutenção (escreve os km na descrição).");
+  $("#pAjuda").textContent=a;
+}
+$("#pTipo").addEventListener("change",()=>{
+  const t=$("#pTipo").value,c=carros.find(x=>x.id===$("#pCar").value);
+  if(t==="inspecao"&&c&&c.data_matricula&&!pzEd){$("#pData").value=proximaIPO(c.data_matricula,iso(new Date(Date.now()-864e5)));$("#pRep").value="ipo"}
+  else if((t==="seguro"||t==="iuc")&&!pzEd)$("#pRep").value="12";
+  ajudaPz();
+});
+$("#pCar").addEventListener("change",ajudaPz);
+$("#pzF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const rv=$("#pRep").value,av=$("#pAv").value,c=carros.find(x=>x.id===$("#pCar").value);
+  if(rv==="ipo"&&!(c&&c.data_matricula)){erro("Para usar as regras da inspeção, indica a data da 1.ª matrícula do carro.");return}
+  const row={carro_id:$("#pCar").value,tipo:$("#pTipo").value,descricao:$("#pDesc").value.trim()||null,data:$("#pData").value,
+    valor:$("#pVal").value===""?null:Number($("#pVal").value),repete:rv==="nao"||rv==="ipo"?rv:"meses",repete_meses:/^\d+$/.test(rv)?Number(rv):null,
+    aviso_dias:av===""?null:Number(av),avisado_em:null};
+  const r=await(pzEd?sb.from("carro_prazos").update(row).eq("id",pzEd):sb.from("carro_prazos").insert(row));
+  if(r.error){erro("Não foi possível guardar: "+r.error.message);return}
+  stopPz();$("#pzDet").open=false;load();
+});
+function stopPz(){pzEd=null;const c=$("#pCar").value;$("#pzF").reset();$("#pCar").value=c;$("#pData").value=iso(new Date());$("#pSave").textContent="Adicionar prazo";$("#pzSum").textContent="Novo prazo";$("#pCancel").hidden=true;ajudaPz()}
+$("#pCancel").onclick=stopPz;
+
+/* Marcar um prazo como feito: regista a despesa, lança-a nas contas (opcional) e cria o próximo prazo. */
+function abrirFeito(p){
+  feito=p;$("#feitoBox").hidden=false;$("#fTit").textContent=`${window.t("Marcar como feito")}: ${window.t(TP[p.tipo])}${p.descricao?" · "+p.descricao:""}`;
+  $("#fData").value=iso(new Date());$("#fVal").value=p.valor??"";$("#fKm").value="";$("#fOf").value="";
+  const n=proximoPrazo(p);$("#fProx").textContent=n?`${window.t("O próximo prazo fica para")} ${D(n)}.`:"";
+  $("#feitoBox").scrollIntoView({behavior:"smooth",block:"center"});
+}
+$("#fCancel").onclick=()=>{feito=null;$("#feitoBox").hidden=true};
+$("#feitoF").addEventListener("submit",async e=>{
+  e.preventDefault();if(!feito)return;
+  const p=feito,data=$("#fData").value,val=$("#fVal").value===""?0:Number($("#fVal").value),k=$("#fKm").value===""?null:Number($("#fKm").value),conta=$("#fConta").value,c=carros.find(x=>x.id===p.carro_id);
+  let tid=null;
+  if(conta&&val>0){
+    const t=await sb.from("transacoes").insert({conta_id:conta,tipo:"out",data,descricao:`${window.t(TP[p.tipo])} — ${c?c.nome:""}`,categoria:"Transportes",valor:val}).select("id").single();
+    if(t.error){erro("Não foi possível lançar nas contas: "+t.error.message);return}tid=t.data.id;
+  }
+  const tipoR={inspecao:"inspecao",seguro:"seguro",iuc:"iuc",revisao:"revisao",outro:"outro"}[p.tipo];
+  const r=await sb.from("carro_registos").insert({carro_id:p.carro_id,data,tipo:tipoR,descricao:p.descricao,km:k,valor:val,oficina:$("#fOf").value.trim()||null,prazo_id:p.id,transacao_id:tid});
+  if(r.error){erro("Não foi possível registar: "+r.error.message);return}
+  await sb.from("carro_prazos").update({feito:true,feito_em:data}).eq("id",p.id);
+  const n=proximoPrazo(p);
+  if(n)await sb.from("carro_prazos").insert({carro_id:p.carro_id,tipo:p.tipo,descricao:p.descricao,data:n,valor:p.valor,repete:p.repete,repete_meses:p.repete_meses,aviso_dias:p.aviso_dias});
+  if(k!=null&&c&&(c.km_atual==null||k>=Number(c.km_atual)))await sb.from("carros").update({km_atual:k,km_em:data}).eq("id",c.id);
+  feito=null;$("#feitoBox").hidden=true;erro(n?`${window.t("Registado. Próximo prazo")}: ${D(n)}.`:window.t("Registado."),true);load();
+});
+
+/* ---------- Reparações e despesas ---------- */
+$("#rgF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const c=carros.find(x=>x.id===$("#rCar").value),val=Number($("#rVal").value),k=$("#rKm").value===""?null:Number($("#rKm").value),conta=$("#rConta").value,data=$("#rData").value;
+  const row={carro_id:$("#rCar").value,tipo:$("#rTipo").value,descricao:$("#rDesc").value.trim()||null,data,valor:val,km:k,oficina:$("#rOf").value.trim()||null};
+  if(!rgEd&&conta&&val>0){
+    const t=await sb.from("transacoes").insert({conta_id:conta,tipo:"out",data,descricao:`${window.t(TR[row.tipo])} — ${c?c.nome:""}${row.descricao?": "+row.descricao:""}`.slice(0,200),categoria:"Transportes",valor:val}).select("id").single();
+    if(t.error){erro("Não foi possível lançar nas contas: "+t.error.message);return}row.transacao_id=t.data.id;
+  }
+  const r=await(rgEd?sb.from("carro_registos").update(row).eq("id",rgEd):sb.from("carro_registos").insert(row));
+  if(r.error){erro("Não foi possível guardar: "+r.error.message);return}
+  if(k!=null&&c&&(c.km_atual==null||k>Number(c.km_atual)))await sb.from("carros").update({km_atual:k,km_em:data}).eq("id",c.id);
+  stopRg();$("#rgDet").open=false;erro(window.t("Registado."),true);load();
+});
+function stopRg(){rgEd=null;const c=$("#rCar").value;$("#rgF").reset();$("#rCar").value=c;$("#rData").value=iso(new Date());$("#rSave").textContent="Registar";$("#rgSum").textContent="Registar reparação ou despesa";$("#rCancel").hidden=true;$("#rConta").disabled=false}
+$("#rCancel").onclick=stopRg;
+$("#rgAno").onchange=e=>{ano=e.target.value;draw()};
+
+/* ---------- Botões ---------- */
+document.addEventListener("click",async e=>{
+  const d=e.target.dataset||{};
+  if(d.fc!==undefined){fCar=d.fc;draw();return}
+  if(d.ckm){
+    const c=carros.find(x=>x.id===d.ckm),v=prompt(`${window.t("Quilómetros atuais de")} «${c.nome}»:`,c.km_atual??"");if(v===null)return;
+    const n=Number(String(v).replace(/[^\d]/g,""));if(!(n>=0)){erro("Valor inválido.");return}
+    const r=await sb.from("carros").update({km_atual:n,km_em:iso(new Date())}).eq("id",c.id);if(r.error)erro("Não foi possível guardar: "+r.error.message);load();return;
+  }
+  if(d.ced){
+    const c=carros.find(x=>x.id===d.ced);carEd=c.id;$("#carDet").open=true;
+    $("#cNome").value=c.nome;$("#cMat").value=c.matricula||"";$("#cMod").value=c.marca_modelo||"";$("#cDm").value=c.data_matricula||"";$("#cKm").value=c.km_atual??"";
+    $("#cSave").textContent="Atualizar carro";$("#carSum").textContent="Editar carro";$("#cCancel").hidden=false;$("#carF").scrollIntoView({behavior:"smooth",block:"center"});return;
+  }
+  if(d.cdel){
+    const c=carros.find(x=>x.id===d.cdel);
+    if(!confirm(`${window.t("Apagar")} «${c.nome}» ${window.t("e todos os seus prazos e registos? As despesas já lançadas nas contas ficam.")}`))return;
+    const r=await sb.from("carros").delete().eq("id",c.id);if(r.error)erro("Não foi possível apagar: "+r.error.message);load();return;
+  }
+  if(d.pfeito){abrirFeito(prazos.find(p=>p.id===d.pfeito));return}
+  if(d.ped){
+    const p=prazos.find(x=>x.id===d.ped);pzEd=p.id;$("#pzDet").open=true;
+    $("#pCar").value=p.carro_id;$("#pTipo").value=p.tipo;$("#pDesc").value=p.descricao||"";$("#pData").value=p.data;$("#pVal").value=p.valor??"";
+    $("#pRep").value=p.repete==="meses"?String(p.repete_meses):p.repete;if(!$("#pRep").value)$("#pRep").value="nao";
+    $("#pAv").value=p.aviso_dias==null?"":String(p.aviso_dias);
+    $("#pSave").textContent="Atualizar prazo";$("#pzSum").textContent="Editar prazo";$("#pCancel").hidden=false;ajudaPz();$("#pzF").scrollIntoView({behavior:"smooth",block:"center"});return;
+  }
+  if(d.pdel){
+    if(!confirm(window.t("Apagar este prazo?")))return;
+    const r=await sb.from("carro_prazos").delete().eq("id",d.pdel);if(r.error)erro("Não foi possível apagar: "+r.error.message);load();return;
+  }
+  if(d.red){
+    const x=regs.find(r=>r.id===d.red);rgEd=x.id;$("#rgDet").open=true;
+    $("#rCar").value=x.carro_id;$("#rTipo").value=x.tipo;$("#rDesc").value=x.descricao||"";$("#rData").value=x.data;$("#rVal").value=Number(x.valor);$("#rKm").value=x.km??"";$("#rOf").value=x.oficina||"";
+    $("#rConta").value="";$("#rConta").disabled=true;
+    $("#rSave").textContent="Atualizar registo";$("#rgSum").textContent="Editar registo";$("#rCancel").hidden=false;$("#rgF").scrollIntoView({behavior:"smooth",block:"center"});return;
+  }
+  if(d.rdel){
+    const x=regs.find(r=>r.id===d.rdel);if(!confirm(window.t("Apagar este registo?")))return;
+    if(x.transacao_id&&confirm(window.t("Remover também a despesa lançada nas contas?")))await sb.from("transacoes").delete().eq("id",x.transacao_id);
+    const r=await sb.from("carro_registos").delete().eq("id",x.id);if(r.error)erro("Não foi possível apagar: "+r.error.message);load();return;
+  }
+});
+</script>
+<script>if("serviceWorker"in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</body>
+</html>
