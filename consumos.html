@@ -435,12 +435,12 @@ function comparar(c,f){
   const t0=new Date(f.periodo_inicio+"T00:00:00").getTime(),t1=new Date(f.periodo_fim+"T00:00:00").getTime()+DIA;
   const r=intervalo(c,t0,t1),frac=r.dias>0?r.cob/r.dias:0;
   if(frac<0.5)return{erro:"leituras",frac};
-  const k=1/frac;let q=r.q*k,un=UN(c.unidade),qf=f.consumo!=null&&+f.consumo>0?+f.consumo:null;
+  const k=1/frac;let kwh=null,q=r.q*k,un=UN(c.unidade),qf=f.consumo!=null&&+f.consumo>0?+f.consumo:null;
   const uf=normUn(f.unidade);
   if(qf!=null&&c.tipo==="gas"&&c.unidade==="m3"&&uf==="kWh"){
-    const t=tarAt(c.id,f.periodo_fim);if(t&&+t.fator_conversao){q*=+t.fator_conversao;un="kWh"}else qf=null;
+    const t=tarAt(c.id,f.periodo_fim);if(t&&+t.fator_conversao){kwh=qf;qf=qf/+t.fator_conversao}else qf=null;
   }else if(qf!=null&&uf&&uf!==normUn(c.unidade))qf=null;
-  return{est:r.custo==null?null:r.custo*k,q,un,qf,frac};
+  return{est:r.custo==null?null:r.custo*k,q,un,qf,kwh,frac};
 }
 
 /* ---------- Desenho ---------- */
@@ -513,7 +513,7 @@ function drawFat(){
       corpo=`<div class="cmpg"><div><span>Fatura</span><b>${eur(real)}</b></div><div><span>Estimativa</span><b>${r.est==null?"preços em falta":eur(r.est)}</b></div><div><span>Diferença</span><b class="${dif==null?"":Math.abs(dp)<=.1?"in":"out"}">${dif==null?"—":(dif>0?"+":"")+eur(dif)+" ("+pct(dp)+")"}</b></div></div>`;
       if(r.qf!=null){
         const dq=(r.q-r.qf)/r.qf;
-        corpo+=`<small style="display:block;margin-top:4px">Consumo: fatura ${num(r.qf,1)} ${esc(r.un)} · leituras ${num(r.q,1)} ${esc(r.un)} (${pct(dq)})</small>`;
+        corpo+=`<small style="display:block;margin-top:4px">Consumo: fatura ${num(r.qf,1)} ${esc(r.un)}${r.kwh!=null?` (${num(r.kwh,0)} kWh)`:""} · leituras ${num(r.q,1)} ${esc(r.un)} (${pct(dq)})</small>`;
         if(Math.abs(dq)>.1)corpo+=`<span class="aviso">O consumo faturado difere mais de 10% das tuas leituras. A fatura pode ter sido feita com uma leitura estimada; confirma a leitura usada pelo fornecedor.</span>`;
       }
       if(dp!=null&&Math.abs(dp)>.1)corpo+=`<span class="aviso">A estimativa difere mais de 10% da fatura. Confirma o tarifário (preços, termo fixo, taxas) ou se a fatura inclui acertos de períodos anteriores.</span>`;
