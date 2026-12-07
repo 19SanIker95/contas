@@ -58,6 +58,7 @@ li .d{color:var(--mute);font-size:.85rem}
 li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cursor:pointer;border-radius:6px;height:32px}
 .empty{color:var(--mute);margin:0}
 .wide{grid-column:1/-1}
+a.row.hj{color:var(--ink);text-decoration:none}a.row.hj:hover b,a.row.hj:hover span{text-decoration:underline}
 .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:4px 0}.bar i{display:block;height:100%;background:var(--in);border-radius:4px}
 #gChart svg{width:100%;height:auto;display:block}
 #gChart .ax{stroke:var(--line);stroke-width:1}#gChart text{fill:var(--mute);font-size:11px}
@@ -125,6 +126,10 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <a class="card" href="calendario.html"><b>Calendário familiar</b><span>Consultas, atividades, aniversários e reuniões, com uma cor por pessoa.</span></a>
     <a class="card" href="consumos.html"><b>Consumos da casa</b><span>Leituras da luz, gás e água, gráficos, custos estimados e alertas.</span></a>
   </div>
+  <section id="hojeBox" style="margin-top:20px">
+    <h2 id="hojeT">Hoje</h2>
+    <div id="hoje"><p class="empty">A carregar…</p></div>
+  </section>
   <div style="margin-top:24px">
     <h2>Resumo geral</h2>
     <div class="sum">
@@ -158,7 +163,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
     <h2>Exportar para Excel (CSV)</h2>
     <div class="exp" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:8px">
       <div style="grid-column:1/-1"><label for="exDs">O que exportar</label>
-        <select id="exDs"><option value="transacoes">Transações (receitas e despesas)</option><option value="compras">Compras de ETFs</option><option value="vencimentos">Contas a pagar</option><option value="faturas">Faturas</option><option value="metas">Movimentos das metas de poupança</option></select></div>
+        <select id="exDs"><option value="transacoes">Transações (receitas e despesas)</option><option value="compras">Compras de ETFs</option><option value="vendas">Vendas de ETFs</option><option value="dividendos">Dividendos de ETFs</option><option value="vencimentos">Contas a pagar</option><option value="faturas">Faturas</option><option value="metas">Movimentos das metas de poupança</option></select></div>
       <div><label for="exDe">De</label><input id="exDe" type="date"></div>
       <div><label for="exAte">Até</label><input id="exAte" type="date"></div>
     </div>
@@ -181,6 +186,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 </main>
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="etf.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
@@ -311,34 +317,38 @@ let rsSeq=0;
 async function resumo(){
   const my=++rsSeq,now=new Date(),y=now.getFullYear(),m=now.getMonth(),hoje=dI(now),m0=dI(new Date(y,m,1)),m1=dI(new Date(y,m+1,0));
   {const mt=now.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"long",year:"numeric"});$("#rMes").textContent=mt.charAt(0).toUpperCase()+mt.slice(1)}
-  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp]=await Promise.all([
+  const[a,t,c,e,cp,tf,f,vn,mt,mm,ev,fp,vd,ct,le]=await Promise.all([
     sb.from("saldos_contas").select("*").order("nome"),
     sb.from("transacoes").select("tipo,valor,categoria").gte("data",m0).lte("data",m1),
     sb.from("categorias").select("nome,limite").eq("tipo","out"),
     sb.from("etfs").select("*").order("nome"),
-    sb.from("etf_compras").select("etf_id,quantidade,preco,comissao"),
-    sb.from("tarefas").select("titulo,prazo,hora,prazo_em").eq("concluida",false),
+    sb.from("etf_compras").select("etf_id,data,quantidade,preco,comissao,criado_em"),
+    sb.from("tarefas").select("titulo,prazo,hora,prazo_em,pessoa_id").eq("concluida",false),
     sb.from("faturas").select("fornecedor,tipo,data_fatura,total,preco_unitario,unidade").order("data_fatura"),
     sb.from("vencimentos").select("titulo,valor,data_venc").eq("pago",false).order("data_venc"),
     sb.from("metas").select("id,nome,objetivo").order("criado_em"),
     sb.from("meta_movimentos").select("meta_id,valor"),
     sb.from("eventos").select("titulo,data,data_fim,hora,tipo,repete,pessoa_id"),
-    sb.from("familia_pessoas").select("id,nome,cor")
+    sb.from("familia_pessoas").select("id,nome,cor"),
+    sb.from("etf_vendas").select("etf_id,data,quantidade,preco,comissao,criado_em"),
+    sb.from("contadores").select("id,nome,tipo,lembrete_dias").eq("ativo",true),
+    sb.from("leituras").select("contador_id,data_hora").order("data_hora",{ascending:false}).limit(500)
   ]);
   if(my!==rsSeq)return;
 
   // contas
   const contas=(a.data||[]).map(x=>({nome:x.nome,saldo:n2(x.saldo)})),totC=contas.reduce((n,x)=>n+x.saldo,0);
   // ETFs
-  const ls=cp.data||[];let eVal=0,eCost=0,sem=0;
+  const ls=cp.data||[],lv=vd&&!vd.error?(vd.data||[]):[];let eVal=0,eCost=0,sem=0;
+  const pos=id=>ETF.posicao(ls.filter(l=>l.etf_id===id),lv.filter(l=>l.etf_id===id));
   const etfs=(e.data||[]).map(x=>{
-    const q=ls.filter(l=>l.etf_id===x.id),un=q.reduce((n,l)=>n+n2(l.quantidade),0),cu=q.reduce((n,l)=>n+n2(l.quantidade)*n2(l.preco)+n2(l.comissao),0);
+    const ps=pos(x.id),un=ps.q,cu=ps.custo;
     const p=x.preco_atual==null?null:Number(x.preco_atual),v=p==null?null:un*p;
     if(v==null)sem++;else{eVal+=v;eCost+=cu}
     return{nome:x.nome,v,cu};
   });
   const eGain=eVal-eCost;
-  const eSnap=(e.data||[]).reduce((n,x)=>{const q=ls.filter(l=>l.etf_id===x.id),un=q.reduce((k,l)=>k+n2(l.quantidade),0),cu=q.reduce((k,l)=>k+n2(l.quantidade)*n2(l.preco)+n2(l.comissao),0);return n+(x.preco_atual==null?cu:un*Number(x.preco_atual))},0);
+  const eSnap=(e.data||[]).reduce((n,x)=>{const ps=pos(x.id);return n+(x.preco_atual==null?ps.custo:ps.q*Number(x.preco_atual))},0);
   $("#rCon").textContent=a.error?"—":fE(totC);
   $("#rEtf").textContent=e.error?"—":fE(eVal);
   $("#rEtfG").textContent=etfs.length&&eCost>0?gl(eGain,eGain/eCost):"";
@@ -385,6 +395,7 @@ async function resumo(){
     (vv.length?vv.slice(0,5).map(x=>`<div class="row"><span>${hE(x.titulo)}</span><small>${dB(x.data_venc)}${x.valor!=null?" · "+fE(n2(x.valor)):""}</small></div>`).join(""):'<p class="empty">Nada a pagar nos próximos 30 dias.</p>');
 
   // próximos eventos (7 dias), com repetições
+  let evL=[];
   {
     const EC={consulta:"🩺",atividade:"⚽",aniversario:"🎂",escola:"🏫",reuniao:"👥",ferias:"🏖️",outro:"📌"},PS=fp.data||[];
     const pd=x=>{const[a,b,c]=x.split("-").map(Number);return new Date(a,b-1,c)},cl=(yy,mm,dd)=>new Date(yy,mm,Math.min(dd,new Date(yy,mm+1,0).getDate()));
@@ -397,8 +408,35 @@ async function resumo(){
     (ev.data||[]).forEach(e=>{const sp=e.data_fim?Math.max(0,Math.round((pd(e.data_fim)-pd(e.data))/864e5)):0,fim=new Date(y,m,now.getDate()+7);
       oc(e,new Date(d0.getFullYear(),d0.getMonth(),d0.getDate()-sp),fim).forEach(s0=>{const b=pd(s0);for(let k=0;k<=sp;k++){const dk=new Date(b.getFullYear(),b.getMonth(),b.getDate()+k);if(dk>=d0&&dk<=fim)L.push({e,d:dI(dk)})}})});
     L.sort((a1,b1)=>a1.d.localeCompare(b1.d)||(a1.e.hora||"").localeCompare(b1.e.hora||""));
+    evL=L;
     $("#rEve").innerHTML=ev.error?'<p class="empty">Ainda não há dados do calendário (corre o setup-v15.sql).</p>':
       L.length?L.slice(0,6).map(o=>{const p=PS.find(q=>q.id===o.e.pessoa_id);return `<div class="row"><span><i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${p?hE(p.cor):"var(--mute)"};margin-right:6px"></i>${EC[o.e.tipo]||""} ${hE(o.e.titulo)}</span><small>${dB(o.d)}${o.e.hora?" "+o.e.hora.slice(0,5):""}${p?" · "+hE(p.nome):""}</small></div>`}).join(""):'<p class="empty">Sem eventos nos próximos 7 dias.</p>';
+  }
+
+  // Hoje: o que precisa de atenção
+  {
+    const am=dI(new Date(y,m,now.getDate()+1)),d3=dI(new Date(y,m,now.getDate()+3)),PS=fp.data||[],H=[];
+    const lnk=(href,ic,txt,meta,cls)=>H.push(`<a class="row hj" href="${href}"><span>${ic} ${txt}</span><small class="${cls||""}">${meta}</small></a>`);
+    const pn=id=>{const p=PS.find(q=>q.id===id);return p?" · "+hE(p.nome):""};
+    (vn.data||[]).filter(x=>x.data_venc<=d3).forEach(x=>lnk("vencimentos.html","💶",`Pagar <b>${hE(x.titulo)}</b>`,
+      (x.data_venc<hoje?window.t("em atraso")+" · "+dB(x.data_venc):x.data_venc===hoje?window.t("hoje"):dB(x.data_venc))+(x.valor!=null?" · "+fE(n2(x.valor)):""),x.data_venc<hoje?"out":""));
+    pend.filter(x=>x.atraso||x.prazo===hoje).forEach(x=>lnk("todo.html","✅",hE(x.titulo),(x.atraso?window.t("em atraso")+" · "+dB(x.prazo):window.t("hoje"))+(x.hora?" "+x.hora.slice(0,5):"")+pn(x.pessoa_id),x.atraso?"out":""));
+    const EC={consulta:"🩺",atividade:"⚽",aniversario:"🎂",escola:"🏫",reuniao:"👥",ferias:"🏖️",outro:"📌"};
+    evL.filter(o=>o.d===hoje||o.d===am).forEach(o=>lnk("calendario.html",EC[o.e.tipo]||"📌",hE(o.e.titulo),(o.d===hoje?window.t("hoje"):window.t("amanhã"))+(o.e.hora?" "+o.e.hora.slice(0,5):"")+pn(o.e.pessoa_id)));
+    if(ct&&!ct.error){
+      const LE=le.data||[],dia=now.getDate();
+      (ct.data||[]).forEach(k=>{
+        const ult=LE.find(l=>l.contador_id===k.id),ultD=ult?new Date(ult.data_hora):null;
+        const ds=(k.lembrete_dias||[]).map(Number).filter(n=>n>0);
+        if(ds.length){
+          const p1=Math.min(...ds);if(dia<p1)return;
+          const desde=new Date(y,m,p1);if(!ultD||ultD<desde)lnk("consumos.html","📟",`Leitura do contador <b>${hE(k.nome)}</b>`,window.t("em falta este mês"),"out");
+        }else if(!ultD||(now-ultD)/864e5>35)lnk("consumos.html","📟",`Leitura do contador <b>${hE(k.nome)}</b>`,ultD?`${window.t("última há")} ${Math.floor((now-ultD)/864e5)} ${window.t("dias")}`:window.t("sem leituras"));
+      });
+    }
+    const ht=now.toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"long",day:"numeric",month:"long"});
+    $("#hojeT").textContent=window.t("Hoje")+" · "+ht;
+    $("#hoje").innerHTML=H.length?H.join(""):'<p class="empty">Nada pendente para hoje. 🎉</p>';
   }
 
   // metas
@@ -433,12 +471,13 @@ async function historico(my,totC,eVal,hoje,contas,etfs){
 }
 async function backfill(contas){
   const tr=await fetchAll(()=>sb.from("transacoes").select("id,tipo,valor,data")),
-        cp=await fetchAll(()=>sb.from("etf_compras").select("id,data,quantidade,preco,comissao"));
+        cp=await fetchAll(()=>sb.from("etf_compras").select("id,etf_id,data,quantidade,preco,comissao,criado_em")),
+        vd=await fetchAll(()=>sb.from("etf_vendas").select("id,etf_id,data,quantidade,preco,comissao,criado_em")).catch(()=>[]);
   const ini=contas.reduce((n,x)=>n+n2(x.saldo_inicial),0),now=new Date(),rows=[];
   for(let i=12;i>=1;i--){
     const dt=new Date(now.getFullYear(),now.getMonth()-i+1,0),k=dI(dt);
     const c=ini+tr.filter(x=>x.data<=k).reduce((n,x)=>n+(x.tipo==="in"?1:-1)*n2(x.valor),0);
-    const e=cp.filter(x=>x.data<=k).reduce((n,x)=>n+n2(x.quantidade)*n2(x.preco)+n2(x.comissao),0);
+    const e=[...new Set(cp.map(x=>x.etf_id))].reduce((n,id)=>n+ETF.posicao(cp.filter(x=>x.etf_id===id),vd.filter(x=>x.etf_id===id),k).custo,0);
     rows.push({data:k,contas:Math.round(c*100)/100,etfs:Math.round(e*100)/100,estimado:true});
   }
   await sb.from("patrimonio_historico").upsert(rows,{onConflict:"user_id,data",ignoreDuplicates:true});
@@ -486,12 +525,16 @@ try{
   };
   const csv=(cab,L)=>"\uFEFF"+[cab.map(c=>window.t(c[0])).map(cel).join(";"),...L.map(r=>cab.map(c=>cel(r[c[1]])).join(";"))].join("\r\n");
   const nm=async(t)=>Object.fromEntries((await fetchAll(()=>sb.from(t).select("id,nome"))).map(x=>[x.id,x.nome]));
-  const num=r=>{["valor","quantidade","preco","comissao","total","preco_unitario"].forEach(k=>{if(r[k]!=null&&r[k]!=="")r[k]=Number(r[k])});return r};
+  const num=r=>{["valor","quantidade","preco","comissao","total","preco_unitario","bruto","retencao","liquido"].forEach(k=>{if(r[k]!=null&&r[k]!=="")r[k]=Number(r[k])});return r};
   const DS={
     transacoes:{col:"data",t:"transacoes",f:"transacoes",pre:async L=>{const c=await nm("contas");L.forEach(r=>{r.conta=c[r.conta_id]||"";r.tipo=window.t(r.tipo==="in"?"Receita":"Despesa")})},
       cab:[["Data","data"],["Tipo","tipo"],["Descrição","descricao"],["Categoria","categoria"],["Valor (€)","valor"],["Conta","conta"]]},
     compras:{col:"data",t:"etf_compras",f:"compras_etfs",pre:async L=>{const c=await nm("etfs");L.forEach(r=>{r.etf=c[r.etf_id]||"";r.total=Number(r.quantidade)*Number(r.preco)+Number(r.comissao||0)})},
       cab:[["Data","data"],["ETF","etf"],["Quantidade","quantidade"],["Preço (€)","preco"],["Comissão (€)","comissao"],["Total (€)","total"]]},
+    vendas:{col:"data",t:"etf_vendas",f:"vendas_etfs",pre:async L=>{const c=await nm("etfs");L.forEach(r=>{r.etf=c[r.etf_id]||"";r.total=Number(r.quantidade)*Number(r.preco)-Number(r.comissao||0)})},
+      cab:[["Data","data"],["ETF","etf"],["Quantidade","quantidade"],["Preço (€)","preco"],["Comissão (€)","comissao"],["Total (€)","total"]]},
+    dividendos:{col:"data",t:"etf_dividendos",f:"dividendos_etfs",pre:async L=>{const c=await nm("etfs");L.forEach(r=>{r.etf=c[r.etf_id]||"";r.liquido=Number(r.bruto)-Number(r.retencao||0)})},
+      cab:[["Data","data"],["ETF","etf"],["Bruto (€)","bruto"],["Retido (€)","retencao"],["Líquido (€)","liquido"],["País da fonte","pais"]]},
     vencimentos:{col:"data_venc",t:"vencimentos",f:"contas_a_pagar",pre:async L=>{L.forEach(r=>{r.estado=window.t(r.pago?"Pago":"Por pagar")})},
       cab:[["Vencimento","data_venc"],["Descrição","titulo"],["Valor (€)","valor"],["Repete","repete"],["Categoria","categoria"],["Estado","estado"],["Pago em","pago_em"]]},
     faturas:{col:"data_fatura",t:"faturas",f:"faturas",pre:async()=>{},
@@ -517,7 +560,7 @@ try{
 
 /* ---------- Cópia de segurança ---------- */
 // A ordem respeita as dependências entre tabelas (necessária ao restaurar).
-const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","faturas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","familia_pessoas","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa"];
+const TAB=["contas","categorias","recorrentes","transacoes","transferencias_recorrentes","transferencias","etfs","etf_compras","etf_vendas","etf_dividendos","faturas","familia_pessoas","tarefas","vencimentos","patrimonio_historico","metas","meta_movimentos","ferias_direito","eventos","contadores","tarifarios","precos_tarifario","leituras","faturas_consumo","metas_consumo","eventos_casa"];
 async function todas(t){
   const out=[];
   for(let a=0;;a+=1000){

@@ -179,6 +179,12 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
     </form>
     <p class="msg" id="pmsg" role="status"></p>
   </section>
+
+  <section style="margin-top:16px">
+    <h2>Ver no telemóvel (Google ou iPhone)</h2>
+    <div id="ics"><p class="empty">A carregar…</p></div>
+    <p class="msg" id="icsMsg" role="status"></p>
+  </section>
 </div>
 </main>
 <script src="i18n.js"></script>
@@ -209,6 +215,9 @@ const PAL=["#0e7a6b","#b23a48","#2f6fd1","#d98a00","#7a4fc4","#c2559a","#5b7a2e"
 "#e8590c","#0b7285","#364fc7","#9c36b5","#2b8a3e","#c92a2a","#f08c00","#1098ad",
 "#5f3dc4","#a61e4d","#66a80f","#6d4c41","#495057","#e64980","#1c7ed6","#862e9c"];
 /* ---------- Feriados nacionais (calculados no próprio browser, sem serviços externos) ---------- */
+// Feriado municipal: Ovar (São Cristóvão, 25 de julho). Facultativo: não é descontado nos dias de férias.
+const MUN={mes:7,dia:25,nome:"Feriado municipal de Ovar"};
+const FACULT=n=>n==="Carnaval (tolerância)"||n===MUN.nome;
 const FER_ON=()=>{try{return localStorage.getItem("cal_feriados")!=="0"}catch(_){return true}};
 let verFer=FER_ON();
 const _fc={};
@@ -222,6 +231,7 @@ function feriados(y){
    [9,5,"Implantação da República"],[10,1,"Dia de Todos os Santos"],[11,1,"Restauração da Independência"],[11,8,"Imaculada Conceição"],[11,25,"Natal"]]
    .forEach(([mm,dd,n])=>put(new Date(y,mm,dd),n));
   put(addD(pas,-2),"Sexta-feira Santa");put(pas,"Páscoa");put(addD(pas,60),"Corpo de Deus");put(addD(pas,-47),"Carnaval (tolerância)");
+  if(!M[iso(new Date(y,MUN.mes-1,MUN.dia))])put(new Date(y,MUN.mes-1,MUN.dia),MUN.nome);
   return _fc[y]=M;
 }
 function feriadosEm(de,ate){const L=[];for(let y=de.getFullYear();y<=ate.getFullYear();y++){const M=feriados(y);Object.keys(M).forEach(d=>{if(d>=iso(de)&&d<=iso(ate))L.push({h:M[d],d})})}return L}
@@ -244,9 +254,50 @@ sb.auth.getSession().then(({data})=>{
   $("#who").textContent=data.session.user.email+" · ";$("#app").hidden=false;$("#data").value=iso(new Date());init();
 });
 async function init(){
+  loadIcs();
   $("#pal").innerHTML=PAL.map(c=>`<button type="button" style="--c:${c}" data-cor="${c}" aria-label="${c}" aria-pressed="${c===cor}"></button>`).join("");
   load();
 }
+/* ---------- Link .ics (subscrever no telemóvel) ---------- */
+const ICS_BASE=window.APP_CONFIG.url+"/functions/v1/calendario-ics?t=";
+let ics=null;
+async function loadIcs(){
+  const r=await sb.from("calendario_ics").select("*").maybeSingle();
+  ics=r.error?null:r.data;drawIcs(r.error);
+}
+function drawIcs(err){
+  const el=$("#ics");
+  if(err){el.innerHTML=`<p class="empty">Não foi possível carregar: ${esc(err.message)}</p>`;return}
+  if(!ics){el.innerHTML=`<p style="margin:0 0 10px">Cria um link privado para veres os eventos da família no calendário do telemóvel. As alterações feitas aqui aparecem lá sozinhas (o Google pode demorar algumas horas a atualizar).</p><button class="add" id="icsNew" type="button" style="width:auto;padding:10px 16px">Criar link</button>`;return}
+  const https=ICS_BASE+ics.token,webcal=https.replace(/^https:/,"webcal:");
+  el.innerHTML=`<label for="icsUrl">Link privado (quem o tiver vê o calendário)</label>
+    <div style="display:flex;gap:6px"><input id="icsUrl" readonly value="${esc(https)}"><button class="sm" id="icsCopy" type="button">Copiar</button></div>
+    <label style="display:flex;gap:8px;align-items:center;margin:10px 0 0;color:var(--ink);font-size:.9rem"><input type="checkbox" id="icsVen" ${ics.vencimentos?"checked":""} style="width:auto;min-height:0"> Incluir as contas a pagar</label>
+    <details style="margin-top:10px"><summary class="link">Como adicionar no iPhone</summary><p class="cmp">Abre este link no iPhone e confirma «Subscrever»: <a class="link" href="${esc(webcal)}">abrir no Calendário</a>. Em alternativa: Definições → Calendário → Contas → Adicionar conta → Outra → Adicionar calendário subscrito, e cola o link.</p></details>
+    <details><summary class="link">Como adicionar no Google Calendar</summary><p class="cmp">No computador, abre calendar.google.com → «Outros calendários» → + → «A partir do URL», cola o link e confirma. Passa a aparecer também no telemóvel, na app Google Calendar.</p></details>
+    <p style="margin:10px 0 0;display:flex;gap:8px;flex-wrap:wrap"><button class="sm" id="icsRenew" type="button">Gerar novo link</button><button class="sm" id="icsOff" type="button">Desativar link</button></p>
+    <p class="cmp">Se partilhaste o link por engano, gera um novo: o antigo deixa de funcionar e tens de voltar a adicionar o calendário no telemóvel.</p>`;
+}
+$("#ics").addEventListener("click",async e=>{
+  const id=e.target.id,m=$("#icsMsg");
+  if(id==="icsNew"){const r=await sb.from("calendario_ics").insert({}).select().single();if(r.error){erro(m,"Não foi possível criar o link: "+r.error.message);return}ics=r.data;drawIcs();erro(m,"Link criado.",true)}
+  else if(id==="icsCopy"){try{await navigator.clipboard.writeText($("#icsUrl").value);erro(m,"Link copiado.",true)}catch(_){$("#icsUrl").select();erro(m,"Copia o link selecionado.")}}
+  else if(id==="icsRenew"){
+    if(!confirm("Gerar um novo link? O link antigo deixa de funcionar e tens de voltar a adicionar o calendário no telemóvel."))return;
+    await sb.from("calendario_ics").delete().eq("user_id",ics.user_id);
+    const r=await sb.from("calendario_ics").insert({vencimentos:ics.vencimentos}).select().single();
+    if(r.error){erro(m,"Não foi possível gerar o link: "+r.error.message);loadIcs();return}ics=r.data;drawIcs();erro(m,"Novo link criado. O antigo já não funciona.",true);
+  }else if(id==="icsOff"){
+    if(!confirm("Desativar o link? O calendário deixa de atualizar nos telemóveis onde foi adicionado."))return;
+    const r=await sb.from("calendario_ics").delete().eq("user_id",ics.user_id);if(r.error){erro(m,"Não foi possível desativar: "+r.error.message);return}ics=null;drawIcs();erro(m,"Link desativado.",true);
+  }
+});
+$("#ics").addEventListener("change",async e=>{
+  if(e.target.id!=="icsVen")return;
+  const r=await sb.from("calendario_ics").update({vencimentos:e.target.checked}).eq("user_id",ics.user_id);
+  if(r.error)erro($("#icsMsg"),"Não foi possível guardar: "+r.error.message);else{ics.vencimentos=e.target.checked;erro($("#icsMsg"),"Guardado.",true)}
+});
+
 async function load(){
   const[a,b,c]=await Promise.all([sb.from("familia_pessoas").select("*").order("criado_em"),sb.from("eventos").select("*").order("data"),sb.from("ferias_direito").select("*")]);
   direitos=c&&!c.error?(c.data||[]):[];
@@ -290,7 +341,7 @@ function diasFerias(pid,ano){
   evs.filter(e=>e.tipo==="ferias"&&e.pessoa_id===pid).forEach(e=>{
     for(let d=parse(e.data),b=parse(e.data_fim||e.data);d<=b;d=addD(d,1)){
       if(d.getFullYear()!==ano||d.getDay()===0||d.getDay()===6)continue;
-      const k=iso(d);if(F[k]&&F[k]!=="Carnaval (tolerância)")continue;
+      const k=iso(d);if(F[k]&&!FACULT(F[k]))continue;
       k<=hoje?g++:f++;
     }});
   const x=direitos.find(r=>r.pessoa_id===pid&&r.ano===ano),p=pes(pid),tot=x?x.dias:(p&&p.ferias_dias!=null?p.ferias_dias:null);

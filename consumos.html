@@ -107,6 +107,8 @@ input[readonly]{opacity:.8}
 .resg div{background:var(--bg);border-radius:10px;padding:10px 12px}
 .resg b{display:block;font-size:1.05rem}
 .resg span{display:block;font-size:.78rem;color:var(--mute)}
+.chart .b .mk{font-size:.6rem;color:var(--out);line-height:1;cursor:help}
+.simc{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px;background:var(--bg)}.simc.best{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}.simc b.v{font-size:1.15rem}
 .chart .b .stk{display:flex;flex-direction:column-reverse;width:100%;max-width:38px}
 .chart .b .stk i{border-radius:0;max-width:none}
 .chart .b .stk i:last-child{border-radius:4px 4px 0 0}
@@ -173,6 +175,30 @@ input[readonly]{opacity:.8}
     <p class="hint" id="chartNota"></p>
   </section>
 
+  <section id="mtBox" hidden style="margin-top:16px">
+    <h2>Metas e marcos</h2>
+    <p class="hint" style="margin-bottom:10px">Uma <b>meta</b> compara o consumo de um período com o mesmo período do ano anterior. Um <b>marco</b> assinala no gráfico uma mudança em casa (ex.: «comprámos a máquina de secar», «painéis solares»), para perceberes o efeito no consumo.</p>
+    <div id="mtList"></div>
+    <details style="margin-top:10px"><summary class="link">Nova meta de redução</summary>
+      <form id="mtF" style="margin-top:10px">
+        <div><label for="mtC">Contador</label><select id="mtC"></select></div>
+        <div><label for="mtP">Reduzir (%)</label><input id="mtP" type="number" min="1" max="90" step="1" value="10" required></div>
+        <div><label for="mtI">De</label><input id="mtI" type="date" required></div>
+        <div><label for="mtE">Até</label><input id="mtE" type="date" required></div>
+        <div class="full"><label for="mtD">Descrição (opcional)</label><input id="mtD" maxlength="120" placeholder="Ex.: banhos mais curtos no inverno"></div>
+        <button class="add" type="submit">Criar meta</button>
+      </form>
+    </details>
+    <h2 style="margin-top:16px">Marcos</h2>
+    <div id="mkList"></div>
+    <form id="mkF" style="margin-top:10px">
+      <div><label for="mkData">Data</label><input id="mkData" type="date" required></div>
+      <div><label for="mkDesc">O que mudou</label><input id="mkDesc" maxlength="120" placeholder="Ex.: comprámos a máquina de secar" required></div>
+      <button class="add" type="submit">Adicionar marco</button>
+    </form>
+    <p class="msg" id="mtMsg" role="status"></p>
+  </section>
+
   <section id="resBox" hidden style="margin-top:16px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
       <h2 style="margin:0">Resumo anual da casa</h2>
@@ -188,6 +214,30 @@ input[readonly]{opacity:.8}
     <p class="hint" id="resLeg" style="margin-top:6px"></p>
     <details style="margin-top:10px"><summary class="link">Ver tabela mês a mês</summary><div id="resTab" style="overflow-x:auto;margin-top:8px"></div></details>
     <p class="hint" id="resNota" style="margin-top:8px"></p>
+  </section>
+
+  <section id="simBox" hidden style="margin-top:16px">
+    <h2>Simulador de tarifários</h2>
+    <div class="tabs" role="tablist" id="simTabs" style="margin-bottom:12px"></div>
+    <div id="simBase"></div>
+    <div id="simPart" class="par" style="margin-top:10px"></div>
+    <div id="simList" style="margin-top:12px"></div>
+    <details id="simDet" style="margin-top:10px"><summary class="link" id="simSum">Adicionar alternativa</summary>
+      <form id="simF" style="margin-top:10px">
+        <div class="full"><label for="sNome">Nome</label><input id="sNome" maxlength="60" placeholder="Ex.: Fornecedor X, bi-horário 6,9 kVA" required></div>
+        <div><label for="sModo">Opção horária</label><select id="sModo"><option value="simples">Simples</option><option value="bi">Bi-horário</option><option value="tri">Tri-horário</option></select></div>
+        <div><label for="sPot">Potência contratada (kVA, opcional)</label><input id="sPot" type="number" step="any" min="0" inputmode="decimal"></div>
+        <div><label for="sFixo">Termo fixo (€/dia, sem IVA)</label><input id="sFixo" type="number" step="any" min="0" inputmode="decimal" required></div>
+        <div><label for="sIva">IVA (%)</label><input id="sIva" type="number" step="any" min="0" value="23" required></div>
+        <div class="sp1"><label for="sP1" id="sP1L">Preço da energia (€/kWh, sem IVA)</label><input id="sP1" type="number" step="any" min="0" inputmode="decimal" required></div>
+        <div class="sp2" hidden><label for="sP2" id="sP2L">Fora de vazio (€/kWh)</label><input id="sP2" type="number" step="any" min="0" inputmode="decimal"></div>
+        <div class="sp3" hidden><label for="sP3">Ponta (€/kWh)</label><input id="sP3" type="number" step="any" min="0" inputmode="decimal"></div>
+        <div><label for="sMes">Outras taxas (€/mês, sem IVA)</label><input id="sMes" type="number" step="any" min="0" value="0" inputmode="decimal"></div>
+        <button class="add" type="submit" id="sSave">Adicionar alternativa</button>
+        <button class="sm full" type="button" id="sCancel" hidden>Cancelar edição</button>
+      </form>
+    </details>
+    <p class="hint" id="simNota" style="margin-top:10px"></p>
   </section>
 
   <section id="histBox" hidden style="margin-top:16px">
@@ -270,6 +320,7 @@ const DIA=86400000;
 const TIPOS={luz:{ic:"⚡"},gas:{ic:"🔥"},agua:{ic:"💧"}};
 const UN=u=>u==="m3"?"m³":u;
 const erro=(t,ok)=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?(ok?" ok":" err"):"")};
+let metasC=[],marcos=[],simSel=null,simEd=null;
 let user=null,cont=[],tar=[],pre=[],lei=[],fat=[],sel=null,modo="consumo",fatFiltro="todas",resAno=new Date().getFullYear();
 
 /* Tarifários de partida. Água: AdRA, tarifário doméstico geral 2026 (contador até 25 mm). */
@@ -310,9 +361,11 @@ async function load(){
   const f=await sb.from("faturas").select("id,fornecedor,tipo,data_fatura,periodo_inicio,periodo_fim,total,consumo,unidade,numero_fatura")
     .in("tipo",["luz","gas","agua","outro"]).order("data_fatura",{ascending:false});
   fat=f.error?[]:(f.data||[]);
+  const[m1,m2]=await Promise.all([sb.from("metas_consumo").select("*").order("data_inicio",{ascending:false}),sb.from("eventos_casa").select("*").order("data",{ascending:false})]);
+  metasC=m1.error?[]:(m1.data||[]);marcos=m2.error?[]:(m2.data||[]);
   const ordem={luz:0,gas:1,agua:2};cont.sort((a,b)=>ordem[a.tipo]-ordem[b.tipo]);
   $("#setup").hidden=cont.length>0;
-  ["#det","#resBox","#histBox","#fatBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
+  ["#det","#mtBox","#resBox","#histBox","#fatBox","#tarBox"].forEach(s=>$(s).hidden=!cont.length);
   if(!cont.length){$("#cards").innerHTML="";return}
   if(!cont.find(c=>c.id===sel))sel=cont[0].id;
   draw();
@@ -483,7 +536,7 @@ function draw(){
       ${al.map(x=>`<span class="alerta">${esc(x)}</span>`).join("")}
       <div style="display:flex;gap:6px;margin-top:10px"><button class="add" data-reg="${c.id}" type="button" style="flex:1;padding:9px">Registar leitura</button><button class="sm" data-ver="${c.id}" type="button">Ver</button></div>
     </div>`}).join("");
-  drawDet();drawRes();drawHist();drawFat();drawTar();
+  drawDet();drawMt();drawSim();drawRes();drawHist();drawFat();drawTar();
 }
 function drawDet(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
@@ -504,8 +557,8 @@ function drawDet(){
   const mx=Math.max(...vals.map(v=>v||0),0);
   $("#chart").innerHTML=mx?meses.map((d,i)=>{
     const v=vals[i],h=v?Math.max(2,v/mx*100):0;
-    return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":fatMes(meses[i])?"fat":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span></div>`}).join(""):`<p class="empty">Precisas de duas leituras, ou de faturas com consumo e período, para ver o gráfico.</p>`;
-  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(temFat?" Barras cinzentas: meses sem leituras, com o consumo das faturas.":"")+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
+    return `<div class="b" title="${esc(d.toLocaleDateString(LOC(),{month:"long",year:"numeric"}))}: ${esc(v==null?"sem dados":fmt(v))}"><em>${v?(cu?Math.round(v)+"€":num(v,0)):""}</em><i class="${i===11?"proj":fatMes(meses[i])?"fat":""}" style="height:${h}%"></i><span>${esc(d.toLocaleDateString(LOC(),{month:"short"}).replace(".",""))}</span>${(()=>{const mk=marcos.filter(x=>x.data.slice(0,7)===mesK(d));return mk.length?`<b class="mk" title="${esc(mk.map(x=>x.descricao).join(" · "))}">◆</b>`:""})()}</div>`}).join(""):`<p class="empty">Precisas de duas leituras, ou de faturas com consumo e período, para ver o gráfico.</p>`;
+  $("#chartNota").textContent=mx?"O consumo entre duas leituras é repartido pelos dias. O mês atual inclui uma previsão até ao fim do mês."+(temFat?" Barras cinzentas: meses sem leituras, com o consumo das faturas.":"")+(marcos.length?" ◆ = marco (passa o rato ou toca para ver).":"")+(cu?" Custos estimados com IVA, sem acertos nem outras taxas da fatura.":""):"";
 }
 function drawHist(){
   const c=cont.find(x=>x.id===sel);if(!c)return;
@@ -612,6 +665,140 @@ function drawRes(){
     `<tr class="tot"><td>Total</td>${dados.map(({a})=>`<td>${eur(a.custo)}</td>`).join("")}<td>${eur(totEst)}</td></tr></tbody></table>`:"";
   $("#resNota").textContent="O custo estimado usa as leituras e o tarifário de cada mês (consumo real do mês). «Faturas pagas» soma as faturas emitidas nesse ano, que podem incluir acertos de meses anteriores."+(np?"":" Indica quantas pessoas vivem em casa para ver o custo por pessoa.");
 }
+
+
+/* ---------- Metas e marcos ---------- */
+function consumoEntre(c,t0,t1){let q=0,d=0;for(const g of segmentos(c)){const a=Math.max(g.s,t0),b=Math.min(g.e,t1);if(b>a){q+=g.pd*(b-a)/DIA;d+=(b-a)/DIA}}return{q,d}}
+const t0de=s=>new Date(s+"T00:00:00").getTime();
+function drawMt(){
+  const now=Date.now();
+  $("#mtC").innerHTML=cont.map(c=>`<option value="${c.id}">${TIPOS[c.tipo].ic} ${esc(c.nome)}</option>`).join("");
+  if(!$("#mtI").value){const d=new Date();$("#mtI").value=iso(new Date(d.getFullYear(),d.getMonth(),1));$("#mtE").value=iso(new Date(d.getFullYear(),d.getMonth()+3,0))}
+  if(!$("#mkData").value)$("#mkData").value=iso(new Date());
+  $("#mtList").innerHTML=metasC.length?metasC.map(m=>{
+    const c=cont.find(x=>x.id===m.contador_id);if(!c)return"";
+    const a=t0de(m.data_inicio),b=Math.min(t0de(m.data_fim)+DIA,now),u=UN(c.unidade),pct=+m.reducao_pct;
+    let txt;
+    if(b<=a)txt=`Começa a ${new Date(a).toLocaleDateString(LOC())}.`;
+    else{
+      const atual=consumoEntre(c,a,b),dias=(b-a)/DIA;
+      let ref=consumoEntre(c,a-365*DIA,b-365*DIA),base="ao mesmo período do ano passado";
+      if(ref.d<dias*0.5){const r90=consumoEntre(c,a-90*DIA,a);ref=r90.d>=14?{q:r90.q/r90.d*dias,d:dias}:null;base="à média dos 90 dias antes do início"}
+      else ref={q:ref.q/ref.d*dias,d:dias};
+      if(atual.d<dias*0.5)txt="Ainda há poucas leituras neste período para comparar.";
+      else if(!ref||!(ref.q>0))txt="Sem dados de referência para comparar (precisas de leituras do ano passado ou dos 90 dias antes do início).";
+      else{
+        const q=atual.q/atual.d*dias,v=(q/ref.q-1)*100,ok=v<=-pct;
+        txt=`<span class="${ok?"in":"out"}">${ok?"✅":"⚠️"} ${v<=0?"−":"+"}${num(Math.abs(v),1)} %</span> face ${base} (${num(q,1)} ${u} vs ${num(ref.q,1)} ${u}).`;
+      }
+    }
+    return `<div class="row"><span><b>${TIPOS[c.tipo].ic} −${num(pct,0)} % ${esc(c.nome)}</b> <small>${new Date(a).toLocaleDateString(LOC())} → ${new Date(t0de(m.data_fim)).toLocaleDateString(LOC())}${m.descricao?" · "+esc(m.descricao):""}</small><small style="display:block">${txt}</small></span><button class="sm" data-mtdel="${m.id}" type="button">Apagar</button></div>`;
+  }).join(""):'<p class="empty">Ainda não tens metas. Cria uma abaixo.</p>';
+  $("#mkList").innerHTML=marcos.length?marcos.map(k=>`<div class="row"><span>◆ ${esc(k.descricao)} <small>${new Date(k.data+"T00:00:00").toLocaleDateString(LOC())}</small></span><button class="sm" data-mkdel="${k.id}" type="button">Apagar</button></div>`).join(""):'<p class="empty">Ainda não há marcos.</p>';
+}
+$("#mtF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const row={contador_id:$("#mtC").value,reducao_pct:+$("#mtP").value,data_inicio:$("#mtI").value,data_fim:$("#mtE").value,descricao:$("#mtD").value.trim()||null};
+  if(row.data_fim<row.data_inicio){erro("A data final tem de ser depois da inicial.");return}
+  const r=await sb.from("metas_consumo").insert(row);if(r.error){erro("Não foi possível criar a meta: "+r.error.message);return}
+  $("#mtD").value="";erro("Meta criada.",true);load();
+});
+$("#mkF").addEventListener("submit",async e=>{
+  e.preventDefault();
+  const r=await sb.from("eventos_casa").insert({data:$("#mkData").value,descricao:$("#mkDesc").value.trim()});
+  if(r.error){erro("Não foi possível guardar o marco: "+r.error.message);return}
+  $("#mkDesc").value="";erro("Marco adicionado.",true);load();
+});
+$("#mtBox").addEventListener("click",async e=>{
+  const d=e.target.dataset;
+  if(d.mtdel){if(!confirm("Apagar esta meta?"))return;await sb.from("metas_consumo").delete().eq("id",d.mtdel);load()}
+  else if(d.mkdel){if(!confirm("Apagar este marco?"))return;await sb.from("eventos_casa").delete().eq("id",d.mkdel);load()}
+});
+
+/* ---------- Simulador de tarifários ---------- */
+const SIMK=()=>"simulador_"+(user?user.id:"");
+const simLer=()=>{try{return JSON.parse(localStorage.getItem(SIMK())||"{}")}catch(_){return{}}};
+const simGravar=o=>{try{localStorage.setItem(SIMK(),JSON.stringify(o))}catch(_){}};
+// Percentagens de vazio/ponta/cheias a partir das leituras parciais (1.8.1/1.8.2/1.8.3) do último ano.
+function partesLuz(c){
+  const L=leiDe(c.id).filter(l=>l.parciais),lim=Date.now()-365*DIA;
+  const R=L.filter(l=>new Date(l.data_hora).getTime()>=lim),U=R.length>=2?R:L;if(U.length<2)return null;
+  const a=U[0].parciais,b=U[U.length-1].parciais,dv=+b["1.8.1"]-+a["1.8.1"],dp=+b["1.8.2"]-+a["1.8.2"],dc=+b["1.8.3"]-+a["1.8.3"],t=dv+dp+dc;
+  if(!(t>0)||[dv,dp,dc].some(x=>!isFinite(x)||x<0))return null;
+  return{vazio:dv/t*100,ponta:dp/t*100};
+}
+// Consumo anual (kWh) e custo anual com o tarifário atual.
+function simBase(c){
+  const now=Date.now(),r=consumoEntre(c,now-365*DIA,now);if(r.d<30)return null;
+  const pd=r.q/r.d,t=tarAt(c.id,iso(new Date()));let kwh=pd*365;
+  if(c.tipo==="gas"&&c.unidade==="m3"){if(!t||!(+t.fator_conversao))return{erro:"fator",dias:r.d};kwh*=+t.fator_conversao}
+  const cd=custoDia(c,t,pd);
+  return{kwh,dias:r.d,atual:cd==null?null:cd*365,t};
+}
+function simCusto(a,kwh,v,p){
+  let e;
+  if(a.modo==="bi")e=kwh*(v/100*a.p1+(1-v/100)*a.p2);
+  else if(a.modo==="tri")e=kwh*(v/100*a.p1+p/100*a.p3+Math.max(0,1-v/100-p/100)*a.p2);
+  else e=kwh*a.p1;
+  return(e+(+a.fixo||0)*365+(+a.mes||0)*12)*(1+(+a.iva||0)/100);
+}
+function simModo(){
+  const m=$("#sModo").value,c=cont.find(x=>x.id===simSel);
+  document.querySelector("#simF .sp2").hidden=m==="simples";document.querySelector("#simF .sp3").hidden=m!=="tri";
+  $("#sP2").required=m!=="simples";$("#sP3").required=m==="tri";
+  $("#sP1L").textContent=m==="simples"?"Preço da energia (€/kWh, sem IVA)":"Vazio (€/kWh, sem IVA)";
+  $("#sP2L").textContent=m==="tri"?"Cheias (€/kWh)":"Fora de vazio (€/kWh)";
+  $("#sModo").disabled=!!(c&&c.tipo!=="luz");if(c&&c.tipo!=="luz")$("#sModo").value="simples";
+  document.querySelector("#simF #sPot").parentElement.hidden=!!(c&&c.tipo!=="luz");
+}
+$("#sModo").onchange=simModo;
+function drawSim(){
+  const L=cont.filter(c=>c.tipo==="luz"||c.tipo==="gas");
+  $("#simBox").hidden=!L.length;if(!L.length)return;
+  if(!L.some(c=>c.id===simSel))simSel=(L.find(c=>c.id===sel)||L[0]).id;
+  $("#simTabs").innerHTML=L.map(c=>`<button role="tab" type="button" aria-selected="${c.id===simSel}" data-simc="${c.id}">${TIPOS[c.tipo].ic} ${esc(c.nome)}</button>`).join("");
+  const c=L.find(x=>x.id===simSel),B=simBase(c),st=simLer(),cfg=st[c.id]||{alts:[]},luz=c.tipo==="luz";
+  simModo();
+  if(!B){$("#simBase").innerHTML='<p class="empty">Precisas de leituras (ou faturas com consumo) de pelo menos 30 dias para simular.</p>';$("#simPart").innerHTML="";$("#simList").innerHTML="";$("#simDet").hidden=true;$("#simNota").textContent="";return}
+  if(B.erro){$("#simBase").innerHTML='<p class="empty">Indica o fator de conversão (kWh por m³) em «Tarifário e preços» para simular o gás.</p>';$("#simPart").innerHTML="";$("#simList").innerHTML="";$("#simDet").hidden=true;return}
+  $("#simDet").hidden=false;
+  const pl=luz?partesLuz(c):null,v=cfg.vazio!=null?cfg.vazio:pl?Math.round(pl.vazio):35,p=cfg.ponta!=null?cfg.ponta:pl?Math.round(pl.ponta):20;
+  $("#simBase").innerHTML=`<div class="resg"><div><span>Consumo anual estimado</span><b>${num(B.kwh,0)} kWh</b><span>com base em ${num(Math.min(B.dias,365),0)} dias de dados</span></div><div><span>Custo anual com o tarifário atual</span><b>${B.atual==null?"—":eur(B.atual)}</b><span>${B.atual==null?"configura os preços em «Tarifário e preços»":esc(B.t.nome)+" · "+eur(B.atual/12)+"/mês"}</span></div></div>`;
+  $("#simPart").innerHTML=luz?`<div><label for="sV">Consumo em vazio (%)</label><input id="sV" type="number" min="0" max="100" step="1" value="${v}"></div><div><label for="sPp">Consumo em ponta (%, tri-horário)</label><input id="sPp" type="number" min="0" max="100" step="1" value="${p}"></div><p class="hint" style="grid-column:1/-1;align-self:center">${pl?"Calculado a partir das tuas leituras parciais (1.8.1 a 1.8.3).":"Sem leituras parciais: valores típicos, ajusta se souberes os teus."}</p>`:"";
+  const R=cfg.alts.map((a,i)=>({a,i,custo:simCusto(a,B.kwh,v,p)})),min=Math.min(...R.map(r=>r.custo),B.atual==null?Infinity:B.atual);
+  $("#simList").innerHTML=R.length?R.map(({a,i,custo})=>{
+    const dif=B.atual==null?null:custo-B.atual,best=custo===min&&R.length>0;
+    const det=[a.modo==="bi"?"Bi-horário":a.modo==="tri"?"Tri-horário":"Simples",a.pot?num(+a.pot,2)+" kVA":"",`fixo ${num(+a.fixo,4)} €/dia`,
+      a.modo==="simples"?`${num(+a.p1,4)} €/kWh`:a.modo==="bi"?`vazio ${num(+a.p1,4)} · fora de vazio ${num(+a.p2,4)} €/kWh`:`vazio ${num(+a.p1,4)} · cheias ${num(+a.p2,4)} · ponta ${num(+a.p3,4)} €/kWh`].filter(Boolean).join(" · ");
+    return `<div class="simc${best?" best":""}"><div class="row" style="border:0;padding:0"><span><b>${esc(a.nome)}</b>${best?' <b class="in">· mais barato</b>':""}<small style="display:block">${esc(det)}</small></span><span style="text-align:right"><b class="v">${eur(custo)}</b><small style="display:block">por ano · ${eur(custo/12)}/mês</small>${dif==null?"":`<small style="display:block" class="${dif<0?"in":"out"}">${dif<0?"poupas ":"pagas mais "}${eur(Math.abs(dif))}/ano</small>`}</span></div><p style="margin:8px 0 0;display:flex;gap:6px"><button class="sm" type="button" data-simed="${i}">Editar</button><button class="sm" type="button" data-simdel="${i}">Apagar</button></p></div>`}).join("")
+    :`<p class="empty">Adiciona os preços de outro tarifário (ou de outra potência ou opção horária) para comparar com o que pagas hoje.</p>`;
+  $("#simNota").textContent="Estimativa anual com o teu consumo real e IVA, sem acertos, descontos nem contribuição audiovisual. Na eletricidade, parte do consumo pode ter IVA reduzido: usa a taxa média da tua fatura para uma estimativa mais próxima. As alternativas ficam guardadas neste dispositivo.";
+  if(!simEd&&!$("#sNome").value){const t=B.t,ps=t?precosDe(t.id):[];$("#sFixo").value=t?+t.termo_fixo_dia||0:"";$("#sIva").value=t?+t.iva_percent:23;$("#sMes").value=t?+t.taxas_fixas_mes||0:0;$("#sP1").value=ps.length?+ps[0].preco_unidade:""}
+}
+$("#simBox").addEventListener("click",e=>{
+  const d=e.target.dataset;
+  if(d.simc){simSel=d.simc;simStop();drawSim();return}
+  const st=simLer(),cfg=st[simSel]||{alts:[]};
+  if(d.simdel!=null){if(!confirm("Apagar esta alternativa?"))return;cfg.alts.splice(+d.simdel,1);st[simSel]=cfg;simGravar(st);simStop();drawSim();return}
+  if(d.simed!=null){const a=cfg.alts[+d.simed];if(!a)return;simEd=+d.simed;$("#simDet").open=true;
+    $("#sNome").value=a.nome;$("#sModo").value=a.modo;$("#sPot").value=a.pot||"";$("#sFixo").value=a.fixo;$("#sIva").value=a.iva;$("#sP1").value=a.p1;$("#sP2").value=a.p2||"";$("#sP3").value=a.p3||"";$("#sMes").value=a.mes||0;
+    simModo();$("#sSave").textContent="Atualizar alternativa";$("#sCancel").hidden=false;$("#simF").scrollIntoView({behavior:"smooth",block:"center"})}
+});
+$("#simBox").addEventListener("change",e=>{
+  if(e.target.id!=="sV"&&e.target.id!=="sPp")return;
+  const st=simLer(),cfg=st[simSel]||{alts:[]};cfg.vazio=+$("#sV").value;cfg.ponta=+$("#sPp").value;st[simSel]=cfg;simGravar(st);drawSim();
+});
+function simStop(){simEd=null;$("#simF").reset();$("#sSave").textContent="Adicionar alternativa";$("#sCancel").hidden=true}
+$("#sCancel").onclick=()=>{simStop();drawSim()};
+$("#simF").addEventListener("submit",e=>{
+  e.preventDefault();
+  const f=k=>parseFloat(String($(k).value).replace(",","."));
+  const a={nome:$("#sNome").value.trim(),modo:$("#sModo").value,pot:f("#sPot")||null,fixo:f("#sFixo")||0,iva:f("#sIva")||0,p1:f("#sP1"),p2:f("#sP2")||0,p3:f("#sP3")||0,mes:f("#sMes")||0};
+  if(!(a.p1>=0)){erro("Indica o preço da energia.");return}
+  const st=simLer(),cfg=st[simSel]||{alts:[]};
+  if(simEd!=null)cfg.alts[simEd]=a;else cfg.alts.push(a);
+  st[simSel]=cfg;simGravar(st);simStop();$("#simDet").open=false;drawSim();
+});
 
 /* ---------- Eventos ---------- */
 document.addEventListener("click",async e=>{

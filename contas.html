@@ -66,6 +66,10 @@ li button{border:0;background:transparent;color:var(--mute);font-size:1.1rem;cur
 li{grid-template-columns:52px 1fr auto auto}
 .cmp{font-size:.85rem;color:var(--mute);margin:8px 2px 0}
 .filters{display:grid;grid-template-columns:2fr 1fr;gap:8px;margin-bottom:8px}
+.aloc{display:grid;grid-template-columns:1fr;gap:16px}@media(min-width:640px){.aloc{grid-template-columns:1fr 1fr}}
+.ab{margin-bottom:8px}.ab .t{display:flex;justify-content:space-between;gap:8px;font-size:.9rem}.ab .r{height:8px;background:var(--bg);border-radius:4px;margin-top:3px;overflow:hidden}.ab .r i{display:block;height:100%;background:var(--in);border-radius:4px}
+h3.sub{font-size:.85rem;font-weight:700;margin:16px 0 6px;color:var(--mute)}
+table.irs{width:100%;border-collapse:collapse;font-size:.82rem;white-space:nowrap}table.irs th,table.irs td{padding:6px 8px;border-top:1px solid var(--line);text-align:right}table.irs th{color:var(--mute);font-weight:500}table.irs td:first-child,table.irs th:first-child,table.irs td.l,table.irs th.l{text-align:left}table.irs tfoot td{font-weight:700}
 .row{display:flex;gap:6px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
 .row small{color:var(--mute)}
@@ -159,28 +163,52 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
       <div style="margin-bottom:8px"><button class="sm" id="cotar" type="button">Atualizar preços de mercado</button> <span class="cmp" id="cotMsg"></span></div>
       <div id="etfList"></div>
       <p class="cmp" id="etfTot"></p>
-      <div class="filters" style="grid-template-columns:1fr;margin-top:14px"><select id="cfil" aria-label="Filtrar compras por ETF"></select></div>
+      <div class="filters" style="grid-template-columns:1fr;margin-top:14px"><select id="cfil" aria-label="Filtrar movimentos por ETF"></select></div>
       <div id="cList"></div>
       <details open style="margin-top:10px">
-        <summary class="link">Adicionar ETF ou registar compra</summary>
+        <summary class="link">Adicionar ETF ou registar movimento</summary>
         <form id="etfF" style="margin-top:10px">
           <div class="full"><label for="en">Nome ou ticker do ETF</label><input id="en" maxlength="40" placeholder="Ex.: VWCE" required></div>
           <div><label for="es">Símbolo na bolsa (ex.: VWRL.AS)</label><input id="es" maxlength="20" placeholder="Para preços automáticos"></div>
           <div><label for="ep">Preço atual por unidade (€)</label><input id="ep" type="number" step="0.0001" min="0" inputmode="decimal"></div>
           <div><label for="eg">Tipo</label><select id="eg"><option value="">Não indicado</option><option value="acc">Acc (acumulação)</option><option value="dist">Dist (distribuição)</option></select></div>
+          <div><label for="er">Região</label><select id="er"></select></div>
+          <div><label for="ek">Classe de ativo</label><select id="ek"></select></div>
           <button class="add" type="submit" id="etfBtn">Adicionar ETF</button>
           <button class="sm full" type="button" id="etfCancel" hidden>Cancelar edição</button>
         </form>
         <form id="cF" style="margin-top:14px">
-          <div class="full"><label for="cetf">ETF</label><select id="cetf"></select></div>
-          <div><label for="cd">Data da compra</label><input id="cd" type="date" required></div>
-          <div><label for="cq">Quantidade</label><input id="cq" type="number" step="0.000001" min="0.000001" inputmode="decimal" required></div>
-          <div><label for="cp">Preço por unidade (€)</label><input id="cp" type="number" step="0.0001" min="0.0001" inputmode="decimal" required></div>
-          <div><label for="cc">Comissão (€)</label><input id="cc" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+          <div><label for="cetf">ETF</label><select id="cetf"></select></div>
+          <div><label for="ctipo">Movimento</label><select id="ctipo"><option value="compra">Compra</option><option value="venda">Venda</option><option value="dividendo">Dividendo</option></select></div>
+          <div><label for="cd" id="cdLbl">Data da compra</label><input id="cd" type="date" required></div>
+          <div class="mq"><label for="cq">Quantidade</label><input id="cq" type="number" step="0.000001" min="0.000001" inputmode="decimal"></div>
+          <div class="mq"><label for="cp">Preço por unidade (€)</label><input id="cp" type="number" step="0.0001" min="0" inputmode="decimal"></div>
+          <div class="mq"><label for="cc">Comissão (€)</label><input id="cc" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+          <div class="md" hidden><label for="db">Valor bruto (€)</label><input id="db" type="number" step="0.01" min="0" inputmode="decimal"></div>
+          <div class="md" hidden><label for="dr">Imposto retido na fonte (€)</label><input id="dr" type="number" step="0.01" min="0" value="0" inputmode="decimal"></div>
+          <div class="md" hidden><label for="dp">País da fonte (opcional)</label><input id="dp" maxlength="40" placeholder="Ex.: Irlanda"></div>
+          <p class="full cmp" id="cAjuda" style="margin:0"></p>
           <button class="add" type="submit" id="cBtn">Registar compra</button>
           <button class="sm full" type="button" id="cCancel" hidden>Cancelar edição</button>
         </form>
       </details>
+    </section>
+    <section class="wide" id="alocBox" hidden>
+      <h2>Alocação da carteira</h2>
+      <div class="aloc"><div><p class="cmp" style="margin:0 0 6px">Por classe de ativo</p><div id="alocC"></div></div><div><p class="cmp" style="margin:0 0 6px">Por região</p><div id="alocR"></div></div></div>
+      <p class="cmp" id="alocNota"></p>
+    </section>
+    <section class="wide" id="irsBox" hidden>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <h2 style="margin:0">Resumo para o IRS</h2>
+        <div style="display:flex;gap:8px;align-items:center"><select id="irsAno" aria-label="Ano" style="width:auto"></select><button class="sm" id="irsCsv" type="button">Descarregar CSV</button></div>
+      </div>
+      <div class="sum" id="irsTot" style="margin-top:12px"></div>
+      <h3 class="sub">Mais e menos-valias (vendas, método FIFO)</h3>
+      <div id="irsMv" style="overflow-x:auto"></div>
+      <h3 class="sub">Dividendos</h3>
+      <div id="irsDv" style="overflow-x:auto"></div>
+      <p class="cmp" id="irsNota"></p>
     </section>
     <section>
       <h2>Categorias e orçamentos</h2>
@@ -211,6 +239,7 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 
 <script src="i18n.js"></script>
 <script src="config.js"></script>
+<script src="etf.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SUPABASE_URL=window.APP_CONFIG.url,SUPABASE_ANON_KEY=window.APP_CONFIG.key;
@@ -411,64 +440,154 @@ $("#trRecList").addEventListener("click",async e=>{
 });
 
 /* ---------- ETFs ---------- */
-let etfs=[],compras=[],cFiltro=null,etfEd=null,compraEd=null;
+let etfs=[],compras=[],vendas=[],divs=[],cFiltro=null,etfEd=null,movEd=null,irsAno=null;
 const fq=q=>new Intl.NumberFormat((window.LOCALE||"pt-PT"),{maximumFractionDigits:6}).format(q);
+const fD=d=>parse(d).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",year:"numeric"});
+const nE=id=>(etfs.find(e=>e.id===id)||{}).nome||"";
+const posDe=id=>ETF.posicao(compras.filter(c=>c.etf_id===id),vendas.filter(v=>v.etf_id===id));
+$("#er").innerHTML='<option value="">Não indicada</option>'+ETF.REGIOES.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
+$("#ek").innerHTML='<option value="">Não indicada</option>'+ETF.CLASSES.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");
 async function loadEtfs(){
-  const[a,b]=await Promise.all([sb.from("etfs").select("*").order("nome"),sb.from("etf_compras").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false})]);
-  etfs=a.data||[];compras=b.data||[];
+  const[a,b,c,d]=await Promise.all([sb.from("etfs").select("*").order("nome"),sb.from("etf_compras").select("*").order("data",{ascending:false}).order("criado_em",{ascending:false}),
+    sb.from("etf_vendas").select("*").order("data",{ascending:false}),sb.from("etf_dividendos").select("*").order("data",{ascending:false})]);
+  etfs=a.data||[];compras=b.data||[];vendas=c.error?[]:(c.data||[]);divs=d.error?[]:(d.data||[]);
   {const c0=$("#cetf").value;$("#cetf").innerHTML=etfs.map(e=>`<option value="${e.id}">${esc(e.nome)}</option>`).join("");if(etfs.some(e=>e.id===c0))$("#cetf").value=c0}
   let inv=0,cp=0,val=0,sem=false;
   $("#etfList").innerHTML=etfs.length?etfs.map(e=>{
-    const ls=compras.filter(c=>c.etf_id===e.id),q=ls.reduce((n,c)=>n+Number(c.quantidade),0),cu=ls.reduce((n,c)=>n+Number(c.quantidade)*Number(c.preco)+Number(c.comissao),0);
+    const ps=posDe(e.id),q=ps.q,cu=ps.custo;
     const p=e.preco_atual==null?null:Number(e.preco_atual),v=p==null?null:q*p,pl=v==null?null:v-cu;
     inv+=cu;if(v==null)sem=true;else{val+=v;cp+=cu}
     const res=v==null?"<small>sem preço atual</small>":`${fmt(v)} <span class="${pl>=0?"in":"out"}">${pl>=0?"+":"−"}${fmt(Math.abs(pl))} (${cu?(pl/cu*100).toFixed(1).replace(".",","):"0"} %)</span>`;
-    return `<div class="row"><span>${esc(e.nome)}${e.politica?` <b class="tag">${e.politica==="acc"?"Acc":"Dist"}</b>`:""} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}${e.simbolo?", "+esc(e.simbolo)+(e.preco_em?", preço de "+new Date(e.preco_em).toLocaleString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""):""}</small></span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Compras</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
+    const tags=[e.politica?(e.politica==="acc"?"Acc":"Dist"):"",ETF.classe(e.classe)||"",ETF.regiao(e.regiao)||""].filter(Boolean).map(t=>` <b class="tag">${esc(t)}</b>`).join("");
+    const aviso=ps.falta>0?`<small class="out" style="display:block">Vendeste mais ${fq(ps.falta)} un. do que as compras registadas: falta registar compras.</small>`:"";
+    return `<div class="row"><span>${esc(e.nome)}${tags} <small>${fq(q)} un., custo médio ${q?fmt(cu/q):"—"}${e.simbolo?", "+esc(e.simbolo)+(e.preco_em?", preço de "+new Date(e.preco_em).toLocaleString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"}):""):""}</small>${aviso}</span><span>${res}</span><span><button class="sm" data-eed="${e.id}">Editar</button> <button class="sm" data-ecp="${e.id}">Movimentos</button> <button class="sm" data-epr="${e.id}">Preço atual</button> <button class="sm" data-edel="${e.id}">Apagar</button></span></div>`}).join(""):'<p class="empty">Ainda não adicionaste ETFs.</p>';
   const gl=val-cp;
   $("#etfTot").textContent=etfs.length?`Investido: ${fmt(inv)}. Valor atual: ${fmt(val)}${sem?" (sem os ETFs sem preço)":""}. Ganho/perda: ${gl>=0?"+":"−"}${fmt(Math.abs(gl))}.`:"";
-  if(cFiltro&&cFiltro!=="all"&&!etfs.some(x=>x.id===cFiltro))cFiltro=null;
-  $("#cfil").innerHTML='<option value="">Compras recentes (últimas 8)</option><option value="all">Todas as compras</option>'+etfs.map(e=>`<option value="${e.id}">Só ${esc(e.nome)}</option>`).join("");
-  $("#cfil").value=cFiltro||"";
-  const lc=cFiltro==="all"?compras:cFiltro?compras.filter(c=>c.etf_id===cFiltro):compras.slice(0,8);
-  const tl=cFiltro==="all"?"Todas as compras":cFiltro?"Compras de "+esc(etfs.find(x=>x.id===cFiltro).nome):"Compras recentes";
-  $("#cList").innerHTML=compras.length?`<p class="cmp">${tl} (${lc.length})</p>`+lc.map(c=>`<div class="row"><span>${parse(c.data).toLocaleDateString((window.LOCALE||"pt-PT"),{day:"numeric",month:"short",year:"numeric"})}, ${esc((etfs.find(e=>e.id===c.etf_id)||{}).nome||"")}: ${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}</span><span><button class="sm" data-ced="${c.id}">Editar</button> <button class="sm" data-cdel="${c.id}">Apagar</button></span></div>`).join(""):"";
+  drawMov();drawAloc();drawIrs();
 }
+function drawMov(){
+  if(cFiltro&&cFiltro!=="all"&&!etfs.some(x=>x.id===cFiltro))cFiltro=null;
+  $("#cfil").innerHTML='<option value="">Movimentos recentes (últimos 8)</option><option value="all">Todos os movimentos</option>'+etfs.map(e=>`<option value="${e.id}">Só ${esc(e.nome)}</option>`).join("");
+  $("#cfil").value=cFiltro||"";
+  const M=[...compras.map(x=>({...x,t:"compra"})),...vendas.map(x=>({...x,t:"venda"})),...divs.map(x=>({...x,t:"dividendo"}))]
+    .sort((x,y)=>y.data.localeCompare(x.data)||String(y.criado_em||"").localeCompare(String(x.criado_em||"")));
+  const lc=cFiltro==="all"?M:cFiltro?M.filter(c=>c.etf_id===cFiltro):M.slice(0,8);
+  const tl=cFiltro==="all"?"Todos os movimentos":cFiltro?"Movimentos de "+esc(nE(cFiltro)):"Movimentos recentes";
+  const TT={compra:"Compra",venda:"Venda",dividendo:"Dividendo"};
+  $("#cList").innerHTML=M.length?`<p class="cmp">${tl} (${lc.length})</p>`+lc.map(c=>{
+    const txt=c.t==="dividendo"?`${fmt(Number(c.bruto))} brutos${Number(c.retencao)?", retido "+fmt(Number(c.retencao)):""}${c.pais?", "+esc(c.pais):""}`
+      :`${fq(Number(c.quantidade))} × ${fmt(Number(c.preco))}${Number(c.comissao)?", comissão "+fmt(Number(c.comissao)):""}`;
+    return `<div class="row"><span>${fD(c.data)}, ${esc(nE(c.etf_id))} <b class="tag">${TT[c.t]}</b> ${txt}</span><span><button class="sm" data-ced="${c.t}:${c.id}">Editar</button> <button class="sm" data-cdel="${c.t}:${c.id}">Apagar</button></span></div>`}).join(""):"";
+}
+function barras(mapa,tot){
+  const L=Object.entries(mapa).sort((a,b)=>b[1]-a[1]);
+  return L.map(([k,v])=>`<div class="ab"><div class="t"><span>${esc(k)}</span><span>${fmt(v)} · ${(v/tot*100).toFixed(1).replace(".",",")} %</span></div><div class="r"><i style="width:${(v/tot*100).toFixed(1)}%"></i></div></div>`).join("");
+}
+function drawAloc(){
+  const C={},R={};let tot=0,custo=false;
+  etfs.forEach(e=>{
+    const ps=posDe(e.id);if(ps.q<=1e-9)return;
+    let v=e.preco_atual==null?null:ps.q*Number(e.preco_atual);if(v==null){v=ps.custo;custo=true}
+    const kc=ETF.classe(e.classe)||"Por indicar",kr=ETF.regiao(e.regiao)||"Por indicar";
+    C[kc]=(C[kc]||0)+v;R[kr]=(R[kr]||0)+v;tot+=v;
+  });
+  $("#alocBox").hidden=!(tot>0);if(!(tot>0))return;
+  $("#alocC").innerHTML=barras(C,tot);$("#alocR").innerHTML=barras(R,tot);
+  $("#alocNota").textContent=(custo?"Os ETFs sem preço atual entram pelo valor investido. ":"")+(C["Por indicar"]||R["Por indicar"]?"Indica a região e a classe de cada ETF no botão Editar.":"");
+}
+function irsLinhas(ano){
+  const L=[];
+  etfs.forEach(e=>{const ps=posDe(e.id);ps.realizados.filter(r=>r.data_venda.slice(0,4)===String(ano)).forEach(r=>L.push({...r,etf:e.nome}))});
+  return L.sort((a,b)=>a.data_venda.localeCompare(b.data_venda)||a.data_compra.localeCompare(b.data_compra));
+}
+function drawIrs(){
+  const anos=[...new Set([...vendas.map(v=>v.data.slice(0,4)),...divs.map(d=>d.data.slice(0,4))])].sort().reverse();
+  $("#irsBox").hidden=!anos.length;if(!anos.length)return;
+  if(!irsAno||!anos.includes(irsAno))irsAno=anos.includes(String(new Date().getFullYear()-1))?String(new Date().getFullYear()-1):anos[0];
+  $("#irsAno").innerHTML=anos.map(a=>`<option${a===irsAno?" selected":""}>${a}</option>`).join("");
+  const L=irsLinhas(irsAno),D=divs.filter(d=>d.data.slice(0,4)===irsAno);
+  const g=L.reduce((n,r)=>n+ETF.ganho(r),0),db=D.reduce((n,d)=>n+Number(d.bruto),0),dr=D.reduce((n,d)=>n+Number(d.retencao||0),0);
+  $("#irsTot").innerHTML=`<div><span>Saldo de mais/menos-valias</span><b class="${g<0?"out":"in"}">${g>=0?"+":"−"}${fmt(Math.abs(g))}</b></div><div><span>Dividendos brutos</span><b>${fmt(db)}</b></div><div><span>Imposto retido no estrangeiro</span><b>${fmt(dr)}</b></div>`;
+  const ym=d=>{const x=parse(d);return x.toLocaleDateString((window.LOCALE||"pt-PT"),{month:"2-digit",year:"numeric"})};
+  $("#irsMv").innerHTML=L.length?`<table class="irs"><thead><tr><th class="l">ETF</th><th>Venda</th><th>Compra</th><th>Dias</th><th>Quantidade</th><th>Valor de realização</th><th>Valor de aquisição</th><th>Despesas e encargos</th><th>Resultado</th></tr></thead><tbody>`+
+    L.map(r=>{const x=ETF.ganho(r);return `<tr><td>${esc(r.etf)}</td><td>${ym(r.data_venda)}</td><td>${ym(r.data_compra)}</td><td>${r.dias}</td><td>${fq(r.q)}</td><td>${fmt(r.realizacao)}</td><td>${fmt(r.aquisicao)}</td><td>${fmt(r.despesas)}</td><td class="${x<0?"out":"in"}">${x>=0?"+":"−"}${fmt(Math.abs(x))}</td></tr>`}).join("")+
+    `</tbody><tfoot><tr><td colspan="5">Total</td><td>${fmt(L.reduce((n,r)=>n+r.realizacao,0))}</td><td>${fmt(L.reduce((n,r)=>n+r.aquisicao,0))}</td><td>${fmt(L.reduce((n,r)=>n+r.despesas,0))}</td><td>${g>=0?"+":"−"}${fmt(Math.abs(g))}</td></tr></tfoot></table>`:'<p class="empty">Sem vendas neste ano.</p>';
+  const porE={};D.forEach(d=>{const k=d.etf_id+"|"+(d.pais||"");const o=porE[k]=porE[k]||{etf:nE(d.etf_id),pais:d.pais||"",b:0,r:0,n:0};o.b+=Number(d.bruto);o.r+=Number(d.retencao||0);o.n++});
+  const DV=Object.values(porE);
+  $("#irsDv").innerHTML=DV.length?`<table class="irs"><thead><tr><th class="l">ETF</th><th class="l">País da fonte</th><th>Pagamentos</th><th>Bruto</th><th>Retido</th><th>Líquido</th></tr></thead><tbody>`+
+    DV.map(o=>`<tr><td>${esc(o.etf)}</td><td class="l">${esc(o.pais)||"—"}</td><td>${o.n}</td><td>${fmt(o.b)}</td><td>${fmt(o.r)}</td><td>${fmt(o.b-o.r)}</td></tr>`).join("")+
+    `</tbody><tfoot><tr><td colspan="3">Total</td><td>${fmt(db)}</td><td>${fmt(dr)}</td><td>${fmt(db-dr)}</td></tr></tfoot></table>`:'<p class="empty">Sem dividendos neste ano.</p>';
+  const falta=etfs.some(e=>posDe(e.id).falta>0);
+  $("#irsNota").innerHTML=(falta?'<span class="out">Há vendas sem compras suficientes registadas: os valores de aquisição estão incompletos. </span>':"")+
+    "Cada linha é um lote de compra consumido por uma venda, pela regra FIFO (art. 43.º do CIRS: os vendidos são os adquiridos há mais tempo). "+
+    "Corretora estrangeira: mais-valias no Anexo J (quadro 9.2) e dividendos no Anexo J (quadro 8). Corretora portuguesa: mais-valias no Anexo G (quadro 9). "+
+    "A coluna «Dias» ajuda a ver o tempo de detenção, que pode influenciar a tributação. Confirma sempre com o Portal das Finanças ou com um contabilista.";
+}
+$("#irsAno").onchange=e=>{irsAno=e.target.value;drawIrs()};
+$("#irsCsv").onclick=()=>{
+  const L=irsLinhas(irsAno),D=divs.filter(d=>d.data.slice(0,4)===irsAno);
+  const n=v=>Number(v).toFixed(2).replace(".",","),cel=v=>{v=String(v??"");return /[";\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const lin=[["Tipo","ETF","Data de venda","Data de compra","Dias","Quantidade","Valor de realização","Valor de aquisição","Despesas e encargos","Resultado","País da fonte","Bruto","Retido"].map(x=>cel(window.t(x))).join(";")];
+  L.forEach(r=>lin.push([window.t("Venda"),r.etf,r.data_venda,r.data_compra,r.dias,String(r.q).replace(".",","),n(r.realizacao),n(r.aquisicao),n(r.despesas),n(ETF.ganho(r)),"","",""].map(cel).join(";")));
+  D.forEach(d=>lin.push([window.t("Dividendo"),nE(d.etf_id),d.data,"","","","","","","",d.pais||"",n(d.bruto),n(d.retencao||0)].map(cel).join(";")));
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lin.join("\r\n")],{type:"text/csv;charset=utf-8"}));
+  a.download="irs-etfs-"+irsAno+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+};
 $("#etfList").addEventListener("click",async e=>{
-  const d=e.target.dataset,x=etfs.find(y=>y.id===(d.epr||d.edel||d.etp||d.eed||d.ecp));if(!x)return;
-  if(d.ecp){cFiltro=cFiltro===x.id?null:x.id;loadEtfs();return}
+  const d=e.target.dataset,x=etfs.find(y=>y.id===(d.epr||d.edel||d.eed||d.ecp));if(!x)return;
+  if(d.ecp){cFiltro=cFiltro===x.id?null:x.id;drawMov();return}
   if(d.eed){startEtfEd(x);return}
-  if(d.etp){
-    const r=prompt("Política de «"+x.nome+"»: escreve acc (acumulação) ou dist (distribuição). Vazio remove.",x.politica||"");if(r===null)return;
-    const v=r.trim().toLowerCase();
-    await sb.from("etfs").update({politica:v==="acc"||v==="dist"?v:null}).eq("id",x.id);
-  }else if(d.epr){
+  if(d.epr){
     const v=prompt("Preço atual por unidade de «"+x.nome+"» (€):",x.preco_atual==null?"":x.preco_atual);if(v===null)return;
     const n=parseFloat(String(v).replace(",","."));
     await sb.from("etfs").update({preco_atual:n>=0?n:null}).eq("id",x.id);
   }else{
-    if(!confirm("Apagar «"+x.nome+"» e todas as suas compras?"))return;
+    if(!confirm("Apagar «"+x.nome+"» e todos os seus movimentos?"))return;
     await sb.from("etfs").delete().eq("id",x.id);
   }
   loadEtfs();
 });
 $("#etfF").addEventListener("submit",async e=>{
   e.preventDefault();const p=parseFloat(String($("#ep").value).replace(",","."));
-  const row={nome:$("#en").value.trim(),preco_atual:p>=0?p:null,politica:$("#eg").value||null,simbolo:$("#es").value.trim().toUpperCase()||null};
+  const row={nome:$("#en").value.trim(),preco_atual:p>=0?p:null,politica:$("#eg").value||null,simbolo:$("#es").value.trim().toUpperCase()||null,regiao:$("#er").value||null,classe:$("#ek").value||null};
   const{error}=await(etfEd?sb.from("etfs").update(row).eq("id",etfEd):sb.from("etfs").insert(row));
   if(error){alert(/duplicate/i.test(error.message)?"Esse ETF já existe.":error.message);return}
   stopEtfEd();loadEtfs();
 });
+const MOV={compra:{t:"etf_compras",lbl:"Data da compra",btn:"Registar compra",up:"Atualizar compra"},
+           venda:{t:"etf_vendas",lbl:"Data da venda",btn:"Registar venda",up:"Atualizar venda"},
+           dividendo:{t:"etf_dividendos",lbl:"Data do pagamento",btn:"Registar dividendo",up:"Atualizar dividendo"}};
+function tipoMov(){
+  const t=$("#ctipo").value,dv=t==="dividendo";
+  document.querySelectorAll("#cF .mq").forEach(el=>el.hidden=dv);document.querySelectorAll("#cF .md").forEach(el=>el.hidden=!dv);
+  $("#cq").required=!dv;$("#cp").required=!dv;$("#db").required=dv;
+  $("#cdLbl").textContent=MOV[t].lbl;$("#cBtn").textContent=movEd?MOV[t].up:MOV[t].btn;
+  $("#cp").previousElementSibling.textContent=t==="venda"?"Preço de venda por unidade (€)":"Preço por unidade (€)";
+  $("#cAjuda").textContent=t==="venda"?"As vendas abatem as unidades compradas há mais tempo (FIFO), como manda o Código do IRS.":dv?"Indica o valor antes de impostos e o imposto retido no estrangeiro, como aparece no extrato da corretora.":"";
+}
+$("#ctipo").onchange=tipoMov;
 $("#cF").addEventListener("submit",async e=>{
   e.preventDefault();if(!$("#cetf").value){alert("Adiciona primeiro um ETF.");return}
-  const row={etf_id:$("#cetf").value,data:$("#cd").value,quantidade:parseFloat($("#cq").value),preco:parseFloat($("#cp").value),comissao:parseFloat($("#cc").value)||0};
-  const{error}=await(compraEd?sb.from("etf_compras").update(row).eq("id",compraEd):sb.from("etf_compras").insert(row));
+  const t=$("#ctipo").value,f=v=>parseFloat(String(v).replace(",","."));
+  let row={etf_id:$("#cetf").value,data:$("#cd").value};
+  if(t==="dividendo")row={...row,bruto:f($("#db").value),retencao:f($("#dr").value)||0,pais:$("#dp").value.trim()||null};
+  else row={...row,quantidade:f($("#cq").value),preco:f($("#cp").value),comissao:f($("#cc").value)||0};
+  if(t==="venda"){
+    const ps=ETF.posicao(compras.filter(c=>c.etf_id===row.etf_id),vendas.filter(v=>v.etf_id===row.etf_id&&!(movEd&&movEd.id===v.id)),row.data);
+    if(row.quantidade>ps.q+1e-9&&!confirm(`Nessa data só tinhas ${fq(ps.q)} unidades registadas. Registar a venda na mesma?`))return;
+  }
+  const tb=MOV[t].t;
+  const{error}=await(movEd&&movEd.t===t?sb.from(tb).update(row).eq("id",movEd.id):sb.from(tb).insert(row));
   if(error){alert(error.message);return}
-  stopCompraEd();loadEtfs();
+  if(movEd&&movEd.t!==t)await sb.from(MOV[movEd.t].t).delete().eq("id",movEd.id);
+  stopMovEd();loadEtfs();
 });
 $("#cList").addEventListener("click",async e=>{
-  if(e.target.dataset.ced){startCompraEd(e.target.dataset.ced);return}
-  const id=e.target.dataset.cdel;if(!id||!confirm("Apagar esta compra?"))return;
-  await sb.from("etf_compras").delete().eq("id",id);loadEtfs();
+  const d=e.target.dataset;
+  if(d.ced){const[t,id]=d.ced.split(":");startMovEd(t,id);return}
+  if(!d.cdel)return;const[t,id]=d.cdel.split(":");
+  if(!confirm("Apagar este movimento?"))return;
+  await sb.from(MOV[t].t).delete().eq("id",id);loadEtfs();
 });
 
 async function cotar(auto){
@@ -493,22 +612,25 @@ async function cotar(auto){
 $("#cotar").onclick=()=>cotar(false);
 function startEtfEd(x){
   etfEd=x.id;$("#etfF").closest("details").open=true;
-  $("#en").value=x.nome;$("#ep").value=x.preco_atual==null?"":Number(x.preco_atual);$("#eg").value=x.politica||"";$("#es").value=x.simbolo||"";
+  $("#en").value=x.nome;$("#ep").value=x.preco_atual==null?"":Number(x.preco_atual);$("#eg").value=x.politica||"";$("#es").value=x.simbolo||"";$("#er").value=x.regiao||"";$("#ek").value=x.classe||"";
   $("#etfBtn").textContent="Atualizar ETF";$("#etfCancel").hidden=false;
   $("#etfF").scrollIntoView({behavior:"smooth",block:"center"});
 }
-function stopEtfEd(){etfEd=null;$("#en").value="";$("#ep").value="";$("#eg").value="";$("#es").value="";$("#etfBtn").textContent="Adicionar ETF";$("#etfCancel").hidden=true}
+function stopEtfEd(){etfEd=null;$("#en").value="";$("#ep").value="";$("#eg").value="";$("#es").value="";$("#er").value="";$("#ek").value="";$("#etfBtn").textContent="Adicionar ETF";$("#etfCancel").hidden=true}
 $("#etfCancel").onclick=stopEtfEd;
-function startCompraEd(id){
-  const c=compras.find(x=>x.id===id);if(!c)return;
-  compraEd=id;$("#cF").closest("details").open=true;
-  $("#cetf").value=c.etf_id;$("#cd").value=c.data;$("#cq").value=Number(c.quantidade);$("#cp").value=Number(c.preco);$("#cc").value=Number(c.comissao);
-  $("#cBtn").textContent="Atualizar compra";$("#cCancel").hidden=false;
+function startMovEd(t,id){
+  const L=t==="compra"?compras:t==="venda"?vendas:divs,c=L.find(x=>x.id===id);if(!c)return;
+  movEd={t,id};$("#cF").closest("details").open=true;
+  $("#ctipo").value=t;$("#cetf").value=c.etf_id;$("#cd").value=c.data;
+  if(t==="dividendo"){$("#db").value=Number(c.bruto);$("#dr").value=Number(c.retencao||0);$("#dp").value=c.pais||""}
+  else{$("#cq").value=Number(c.quantidade);$("#cp").value=Number(c.preco);$("#cc").value=Number(c.comissao)}
+  tipoMov();$("#cCancel").hidden=false;
   $("#cF").scrollIntoView({behavior:"smooth",block:"center"});
 }
-function stopCompraEd(){compraEd=null;$("#cq").value="";$("#cp").value="";$("#cc").value="0";$("#cBtn").textContent="Registar compra";$("#cCancel").hidden=true}
-$("#cCancel").onclick=stopCompraEd;
-$("#cfil").onchange=e=>{cFiltro=e.target.value||null;loadEtfs()};
+function stopMovEd(){movEd=null;["#cq","#cp","#db","#dp"].forEach(k=>$(k).value="");$("#cc").value="0";$("#dr").value="0";tipoMov();$("#cCancel").hidden=true}
+$("#cCancel").onclick=stopMovEd;
+$("#cfil").onchange=e=>{cFiltro=e.target.value||null;drawMov()};
+tipoMov();
 
 /* ---------- Categorias e orçamentos ---------- */
 async function loadCats(){

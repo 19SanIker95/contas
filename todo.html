@@ -82,6 +82,11 @@ summary.link{display:inline-block;padding:8px 12px;border:1px solid var(--line);
 input[type=checkbox]{width:20px;min-height:20px;height:20px;padding:0;margin-top:2px;flex:none;accent-color:var(--in)}
 .fim{color:var(--mute);text-decoration:line-through}
 textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:9px 10px;resize:vertical}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:.82rem;border-radius:20px;padding:4px 10px;cursor:pointer}
+.chip[aria-pressed="true"]{border-color:var(--in);box-shadow:0 0 0 1px var(--in)}
+.chip i,.pp i{display:inline-block;width:9px;height:9px;border-radius:50%}
+.pp{display:inline-flex;align-items:center;gap:4px;font-weight:500;color:var(--ink)}
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#17262f">
@@ -107,7 +112,9 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
       <div><label for="hora">Hora (opcional)</label><input id="hora" type="time"></div>
       <div><label for="pri">Prioridade</label><select id="pri"><option value="normal">Normal</option><option value="alta">Alta</option><option value="baixa">Baixa</option></select></div>
       <div><label for="aviso">Avisar</label><select id="aviso"><option value="">Sem aviso</option><option value="0">À hora do prazo</option><option value="15">15 minutos antes</option><option value="60">1 hora antes</option><option value="180">3 horas antes</option><option value="1440">1 dia antes</option></select></div>
-      <p class="full" style="margin:0;font-size:.8rem;color:var(--mute)">Se não indicares a hora, o aviso conta a partir das 09:00 do dia limite.</p>
+      <div><label for="rep">Repetir</label><select id="rep"><option value="nao">Não repete</option><option value="diaria">Todos os dias</option><option value="semanal">Todas as semanas</option><option value="mensal">Todos os meses</option><option value="anual">Todos os anos</option></select></div>
+      <div><label for="pes">Responsável</label><select id="pes"><option value="">Ninguém em especial</option></select></div>
+      <p class="full" style="margin:0;font-size:.8rem;color:var(--mute)">Se não indicares a hora, o aviso conta a partir das 09:00 do dia limite. Uma tarefa que se repete precisa de data limite: quando a concluis, a próxima é criada logo.</p>
       <button class="add" type="submit" id="save">Adicionar tarefa</button>
       <button class="sm full" type="button" id="cancel" hidden>Cancelar edição</button>
     </form>
@@ -115,6 +122,7 @@ textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1p
   </section>
   <section style="margin-top:16px">
     <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="chips" id="chips" style="margin-top:10px"></div>
     <div id="list" style="margin-top:12px"></div>
     <button class="sm" id="clear" type="button" hidden style="margin-top:10px">Apagar concluídas</button>
   </section>
@@ -153,7 +161,8 @@ const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+Stri
 const D=s=>new Date(s+"T00:00:00").toLocaleDateString((window.LOCALE||"pt-PT"),{weekday:"short",day:"numeric",month:"short",year:"numeric"});
 const PRI={alta:0,normal:1,baixa:2},PN={alta:"Prioridade alta",normal:"Normal",baixa:"Prioridade baixa"};
 const erro=t=>{$("#msg").textContent=t||"";$("#msg").className="msg"+(t?" err":"")};
-let user=null,tar=[],filtro="pend",editId=null;
+let user=null,tar=[],pessoas=[],filtro="pend",fPes="",editId=null;
+const REP={nao:"",diaria:"todos os dias",semanal:"todas as semanas",mensal:"todos os meses",anual:"todos os anos"};
 const estado=new Map();
 function parseItens(txt,antigos){
   const ok=new Map((antigos||[]).map(i=>[i.t.toLowerCase(),i.ok]));
@@ -175,27 +184,49 @@ sb.auth.getSession().then(({data})=>{
 
 /* ---------- Tarefas ---------- */
 async function load(){
-  const{data,error}=await sb.from("tarefas").select("*");
+  const[{data,error},p]=await Promise.all([sb.from("tarefas").select("*"),sb.from("familia_pessoas").select("id,nome,cor").order("criado_em")]);
   if(error){erro("Não foi possível carregar as tarefas: "+error.message);return}
-  erro("");tar=data||[];draw();
+  erro("");tar=data||[];pessoas=p.error?[]:(p.data||[]);
+  const v=$("#pes").value;$("#pes").innerHTML='<option value="">Ninguém em especial</option>'+pessoas.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join("");$("#pes").value=v;
+  draw();
+}
+const pesDe=id=>pessoas.find(p=>p.id===id);
+const fimMes=(y,m)=>new Date(y,m+1,0).getDate();
+// Próxima data de uma tarefa que se repete (a partir da data limite atual, sempre no futuro).
+function proxima(pz,rep){
+  const[y,m,d]=pz.split("-").map(Number),hoje=iso(new Date());let k=1,n;
+  do{
+    if(rep==="diaria")n=new Date(y,m-1,d+k);
+    else if(rep==="semanal")n=new Date(y,m-1,d+7*k);
+    else if(rep==="mensal"){const mm=m-1+k,yy=y+Math.floor(mm/12),m2=((mm%12)+12)%12;n=new Date(yy,m2,Math.min(d,fimMes(yy,m2)))}
+    else{const yy=y+k;n=new Date(yy,m-1,Math.min(d,fimMes(yy,m-1)))}
+    k++;
+  }while(iso(n)<=hoje&&k<4000);
+  return iso(n);
 }
 const ord=(a,b)=>(a.prazo||"9999").localeCompare(b.prazo||"9999")||PRI[a.prioridade]-PRI[b.prioridade]||a.criado_em.localeCompare(b.criado_em);
 function draw(){
   const pend=tar.filter(t=>!t.concluida).sort(ord),fim=tar.filter(t=>t.concluida).sort((a,b)=>(b.concluida_em||"").localeCompare(a.concluida_em||""));
   $("#tabs").innerHTML=[["pend","Pendentes",pend.length],["fim","Concluídas",fim.length],["todas","Todas",tar.length]].map(([k,n,c])=>`<button role="tab" aria-selected="${k===filtro}" data-f="${k}">${n} (${c})</button>`).join("");
-  const v=filtro==="pend"?pend:filtro==="fim"?fim:[...pend,...fim],h=iso(new Date());
+  const usados=pessoas.filter(p=>tar.some(t=>t.pessoa_id===p.id));
+  if(fPes&&fPes!=="_"&&!usados.some(p=>p.id===fPes))fPes="";
+  $("#chips").innerHTML=usados.length?[["","Todos",""],...usados.map(p=>[p.id,p.nome,p.cor]),["_","Sem responsável",""]].map(([id,n,c])=>`<button type="button" class="chip" data-pes="${id}" aria-pressed="${fPes===id}">${c?`<i style="background:${esc(c)}"></i>`:""}${esc(n)}</button>`).join(""):"";
+  const porPes=t=>!fPes||(fPes==="_"?!t.pessoa_id:t.pessoa_id===fPes);
+  const v=(filtro==="pend"?pend:filtro==="fim"?fim:[...pend,...fim]).filter(porPes),h=iso(new Date());
   $("#clear").hidden=!fim.length;
   $("#list").innerHTML=v.length?v.map(t=>{
     const hr=t.hora?t.hora.slice(0,5):"",atraso=!t.concluida&&t.prazo&&(t.hora?new Date(t.prazo_em)<new Date():t.prazo<h),hojeT=!t.concluida&&t.prazo===h;
     const dl=t.prazo?D(t.prazo)+(hr?" "+window.t("às")+" "+hr:""):"";
     const av=t.aviso_min==null||t.concluida?"":t.avisado_em?"aviso enviado":"aviso agendado";
-    const meta=[t.prazo?(atraso?`<span class="out">${dl} (em atraso)</span>`:hojeT?`<b>Hoje${hr?" "+window.t("às")+" "+hr:""}</b>`:dl):"",t.prioridade==="normal"?"":PN[t.prioridade],av].filter(Boolean).join(", ");
+    const pp=pesDe(t.pessoa_id),rp=REP[t.repete||"nao"];
+    const meta=[pp?`<span class="pp"><i style="background:${esc(pp.cor)}"></i>${esc(pp.nome)}</span>`:"",t.prazo?(atraso?`<span class="out">${dl} (em atraso)</span>`:hojeT?`<b>Hoje${hr?" "+window.t("às")+" "+hr:""}</b>`:dl):"",rp?"🔁 "+rp:"",t.prioridade==="normal"?"":PN[t.prioridade],av].filter(Boolean).join(", ");
     const its=t.itens||[],nok=its.filter(i=>i.ok).length,op=estado.has(t.id)?estado.get(t.id):!t.concluida;
     const det=t.descricao?`<span style="display:block;white-space:pre-wrap;font-size:.9rem;color:var(--mute);margin-top:4px">${esc(t.descricao)}</span>`:"";
     const chk=its.length?`<details data-det="${t.id}" ${op?"open":""} style="margin-top:6px"><summary style="cursor:pointer;font-size:.85rem;color:var(--mute)">Checklist ${nok}/${its.length}</summary>${its.map((i,n)=>`<label style="display:flex;gap:8px;align-items:center;padding:3px 0"><input type="checkbox" data-it="${t.id}:${n}" ${i.ok?"checked":""}><span class="${i.ok?"fim":""}">${esc(i.t)}</span></label>`).join("")}</details>`:"";
     return `<div class="row" style="align-items:flex-start"><span style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0"><input type="checkbox" data-chk="${t.id}" ${t.concluida?"checked":""} aria-label="Marcar como concluída"><span style="min-width:0"><span class="${t.concluida?"fim":""}">${esc(t.titulo)}</span>${meta?`<small style="display:block">${meta}</small>`:""}${det}${chk}</span></span><span><button class="sm" data-edt="${t.id}">Editar</button> <button class="sm" data-del="${t.id}">Apagar</button></span></div>`}).join(""):`<p class="empty">${filtro==="pend"?"Sem tarefas pendentes.":filtro==="fim"?"Ainda não concluíste nenhuma tarefa.":"Ainda não há tarefas."}</p>`;
 }
 $("#tabs").addEventListener("click",e=>{const f=e.target.dataset.f;if(f){filtro=f;draw()}});
+$("#chips").addEventListener("click",e=>{const b=e.target.closest("[data-pes]");if(b){fPes=b.dataset.pes;draw()}});
 $("#list").addEventListener("toggle",e=>{const id=e.target.dataset&&e.target.dataset.det;if(id)estado.set(id,e.target.open)},true);
 $("#list").addEventListener("click",async e=>{
   const d=e.target.dataset;
@@ -207,9 +238,19 @@ $("#list").addEventListener("click",async e=>{
     return;
   }
   if(d.chk){
-    const feita=e.target.checked;
+    const feita=e.target.checked,t=tar.find(x=>x.id===d.chk);
     const r=await sb.from("tarefas").update({concluida:feita,concluida_em:feita?new Date().toISOString():null}).eq("id",d.chk);
-    if(r.error)erro("Não foi possível atualizar: "+r.error.message);
+    if(r.error){erro("Não foi possível atualizar: "+r.error.message);load();return}
+    if(feita&&t&&t.repete&&t.repete!=="nao"&&t.prazo){
+      const pz=proxima(t.prazo,t.repete);
+      const nova={titulo:t.titulo,descricao:t.descricao,prioridade:t.prioridade,itens:(t.itens||[]).map(i=>({t:i.t,ok:false})),
+        prazo:pz,hora:t.hora,prazo_em:new Date(pz+"T"+(t.hora?t.hora.slice(0,5):"09:00")).toISOString(),aviso_min:t.aviso_min,
+        repete:t.repete,pessoa_id:t.pessoa_id};
+      // A tarefa concluída deixa de se repetir: a repetição passa para a nova.
+      const[c1,c2]=await Promise.all([sb.from("tarefas").insert(nova),sb.from("tarefas").update({repete:"nao"}).eq("id",t.id)]);
+      if(c1.error)erro("Concluída, mas não foi possível criar a próxima: "+c1.error.message);
+      else{$("#msg").textContent=`${window.t("Próxima criada para")} ${D(pz)}.`;$("#msg").className="msg ok"}
+    }
     load();return;
   }
   const t=tar.find(x=>x.id===(d.edt||d.del));if(!t)return;
@@ -218,7 +259,7 @@ $("#list").addEventListener("click",async e=>{
   await sb.from("tarefas").delete().eq("id",t.id);load();
 });
 function startEdit(t){
-  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#hora").value=t.hora?t.hora.slice(0,5):"";$("#aviso").value=t.aviso_min==null?"":String(t.aviso_min);$("#pri").value=t.prioridade;$("#desc").value=t.descricao||"";$("#itens").value=(t.itens||[]).map(i=>i.t).join("\n");
+  editId=t.id;$("#titulo").value=t.titulo;$("#prazo").value=t.prazo||"";$("#hora").value=t.hora?t.hora.slice(0,5):"";$("#aviso").value=t.aviso_min==null?"":String(t.aviso_min);$("#pri").value=t.prioridade;$("#desc").value=t.descricao||"";$("#itens").value=(t.itens||[]).map(i=>i.t).join("\n");$("#rep").value=t.repete||"nao";$("#pes").value=t.pessoa_id||"";
   $("#save").textContent="Atualizar tarefa";$("#cancel").hidden=false;$("#titulo").focus();
   window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -228,9 +269,10 @@ $("#f").addEventListener("submit",async e=>{
   e.preventDefault();
   const hora=$("#hora").value,pz=$("#prazo").value,aviso=$("#aviso").value;
   if((hora||aviso!=="")&&!pz){erro("Para usar hora ou aviso, indica também a data limite.");return}
+  if($("#rep").value!=="nao"&&!pz){erro("Para repetir a tarefa, indica a data limite.");return}
   const em=pz?new Date(pz+"T"+(hora||"09:00")).toISOString():null,avisoMin=aviso===""?null:Number(aviso);
   const ant=editId?(tar.find(x=>x.id===editId)||{}).itens:[];
-  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value,descricao:$("#desc").value.trim()||null,itens:parseItens($("#itens").value,ant),hora:hora||null,prazo_em:em,aviso_min:avisoMin,avisado_em:null};
+  const row={titulo:$("#titulo").value.trim(),prazo:$("#prazo").value||null,prioridade:$("#pri").value,descricao:$("#desc").value.trim()||null,itens:parseItens($("#itens").value,ant),hora:hora||null,prazo_em:em,aviso_min:avisoMin,avisado_em:null,repete:$("#rep").value,pessoa_id:$("#pes").value||null};
   if(!row.titulo)return;
   $("#save").disabled=true;
   const{error}=await(editId?sb.from("tarefas").update(row).eq("id",editId):sb.from("tarefas").insert(row));
